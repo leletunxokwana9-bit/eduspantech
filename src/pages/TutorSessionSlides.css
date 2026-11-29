@@ -1,0 +1,115 @@
+/* src/pages/TutorSessionSlides.css */
+
+/* ---- Slide share toolbar ---- */
+.slide-share-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.slide-btn {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid #3a3a4a;
+  background: #23232f;
+  color: #e5e7eb;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.slide-btn:hover:not(:disabled) { background: #2f2f3f; }
+.slide-btn.primary { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+.slide-btn.primary:hover:not(:disabled) { background: #4338ca; }
+.slide-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.slide-chip {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #1b1b26;
+  color: #cbd5e1;
+  border: 1px solid #2f2f3f;
+}
+
+.slide-error {
+  background: #7f1d1d;
+  color: #fecaca;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  margin: 6px 0;
+}
+
+/* ---- Stage: PDF canvas under drawing canvas ---- */
+.whiteboard-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.whiteboard-wrapper.has-doc { background: #0d0d13; }
+
+.slide-stage {
+  position: relative;
+}
+.slide-stage.fit {
+  box-shadow: 0 0 0 1px #2f2f3f, 0 4px 24px rgba(0, 0, 0, 0.5);
+  background: #fff;
+}
+
+.pdf-canvas,
+.draw-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.pdf-canvas { z-index: 1; }
+.draw-canvas { z-index: 2; touch-action: none; }
+
+/* ---- Loading overlay ---- */
+.slide-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 14px;
+  z-index: 4;
+  pointer-events: none;
+}
+
+/* ---- Page nav ‹ 3 / 12 › ---- */
+.slide-nav {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(0, 0, 0, 0.7);
+  padding: 4px 12px;
+  border-radius: 999px;
+  z-index: 5;
+}
+.slide-nav-btn {
+  background: transparent;
+  border: none;
+  color: #fff;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 4px;
+}
+.slide-nav-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.slide-nav-count { color: #fff; font-size: 13px; white-space: nowrap; }

@@ -1,4 +1,4 @@
-// src/pages/TutorSession.js.
+// src/pages/TutorSession.js
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useNavigate, useLocation, useParams } from 'react-router-dom';
 import * as pdfjsLib from 'pdfjs-dist';
@@ -793,7 +793,11 @@ const TutorSession = () => {
       const path = `${sessionId}/${Date.now()}-${safeName}`;
       const { error: uploadError } = await supabase.storage
         .from(SLIDES_BUCKET)
-        .upload(path, file, { contentType: 'application/pdf', cacheControl: '3600', upsert: false });
+        .upload(path, file, {
+          contentType: 'application/pdf',
+          cacheControl: '3600',
+          upsert: false
+        });
       if (uploadError) throw uploadError;
 
       const { data: urlData } = supabase.storage.from(SLIDES_BUCKET).getPublicUrl(path);
@@ -823,6 +827,8 @@ const TutorSession = () => {
       setShareError(
         err?.message?.toLowerCase().includes('bucket')
           ? 'File storage is not set up yet. Ask an admin to create the "session-slides" bucket.'
+          : err?.message?.toLowerCase().includes('row-level security')
+          ? 'Upload permission denied. The storage bucket policy needs to allow uploads for logged-in users.'
           : 'Could not share that file. Please try again.'
       );
     } finally {

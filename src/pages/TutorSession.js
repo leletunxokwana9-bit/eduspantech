@@ -1,4 +1,4 @@
-// src/pages/TutorSession.js
+// src/pages/TutorSession.js.
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useNavigate, useLocation, useParams } from 'react-router-dom';
 import * as pdfjsLib from 'pdfjs-dist';

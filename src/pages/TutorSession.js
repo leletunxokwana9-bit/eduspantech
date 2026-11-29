@@ -10,10 +10,11 @@ import './TutorSessionSlides.css';
 // ============================================
 // SLIDE SHARING CONFIG
 // ============================================
-import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.entry';
+// Tell Webpack to bundle the worker directly from node_modules
+import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.min.js';
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 
-const SLIDES_BUCKET = 'session-slides';   // public Supabase Storage bucket
+const SLIDES_BUCKET = 'session-slides';
 const MAX_PDF_MB = 25;
 
 const SoundGenerator = {

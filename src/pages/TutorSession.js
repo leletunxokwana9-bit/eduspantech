@@ -1,9 +1,20 @@
 // src/pages/TutorSession.js
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useNavigate, useLocation, useParams } from 'react-router-dom';
+import * as pdfjsLib from 'pdfjs-dist';
 import useWebRTC from '../hooks/useWebRTC';
 import { supabase } from '../services/supabaseClient';
 import './TutorSession.css';
+import './TutorSessionSlides.css';
+
+// ============================================
+// SLIDE SHARING CONFIG
+// ============================================
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
+
+const SLIDES_BUCKET = 'session-slides';   // public Supabase Storage bucket
+const MAX_PDF_MB = 25;
 
 const SoundGenerator = {
   generateTypingSound: () => {
@@ -229,6 +240,48 @@ const WaitingForTutor = ({ onLeave, tutorName, sessionTopic }) => {
   );
 };
 
+// ============================================
+// DRAWING HELPERS
+// Strokes store points as 0..1 fractions of the page, so what the tutor
+// writes lands on exactly the same spot of the slide on every screen.
+// ============================================
+const STROKE_BASE_WIDTH = 900; // stroke widths are "units" relative to a 900px-wide page
+
+const paintStroke = (ctx, stroke, cw, ch) => {
+  if (!stroke || !stroke.points || stroke.points.length === 0) return;
+
+  const scale = cw / STROKE_BASE_WIDTH;
+  const tool = stroke.tool || 'pen';
+  let lineWidth = (stroke.width || 3) * scale;
+  let alpha = 1;
+  let composite = 'source-over';
+
+  if (tool === 'eraser') { composite = 'destination-out'; lineWidth *= 5; }
+  if (tool === 'highlighter') { alpha = 0.35; lineWidth *= 5; }
+
+  ctx.save();
+  ctx.globalCompositeOperation = composite;
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = stroke.color || '#1a1a2e';
+  ctx.fillStyle = stroke.color || '#1a1a2e';
+  ctx.lineWidth = lineWidth;
+  ctx.lineCap = tool === 'highlighter' ? 'butt' : 'round';
+  ctx.lineJoin = 'round';
+
+  const pts = stroke.points;
+  if (pts.length === 1) {
+    ctx.beginPath();
+    ctx.arc(pts[0].x * cw, pts[0].y * ch, lineWidth / 2, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x * cw, pts[0].y * ch);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x * cw, pts[i].y * ch);
+    ctx.stroke();
+  }
+  ctx.restore();
+};
+
 const TutorSession = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -313,7 +366,7 @@ const TutorSession = () => {
   const {
     isConnected, participants, error: webrtcError, isAudioEnabled, connectionStatus,
     tutorJoined, toggleAudio, leaveSession: leaveWebRTCSession,
-    broadcastWhiteboardUpdate, clearWhiteboard: clearWhiteboardRemote, sendChatMessage
+    broadcastWhiteboardUpdate, clearWhiteboard: clearWhiteboardRemote
   } = useWebRTC(
     roleLoaded ? sessionId : null,
     roleLoaded ? userRole : 'student',
@@ -398,12 +451,21 @@ const TutorSession = () => {
   // ============================================
   // WHITEBOARD STATE
   // ============================================
-  const [drawingData, setDrawingData] = useState([]);
   const [currentTool, setCurrentTool] = useState('pen');
   const [selectedColor, setSelectedColor] = useState('#1a1a2e');
   const [strokeWidth, setStrokeWidth] = useState(3);
-  const [isDrawing, setIsDrawing] = useState(false);
-  const [lastPos, setLastPos] = useState(null);
+
+  // ============================================
+  // SLIDE SHARING STATE
+  // ============================================
+  const [sharedDoc, setSharedDoc] = useState(null);      // { url, name, numPages }
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pdfDoc, setPdfDoc] = useState(null);
+  const [pageAspect, setPageAspect] = useState(null);
+  const [pdfLoading, setPdfLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [shareError, setShareError] = useState('');
+  const [wrapSize, setWrapSize] = useState({ w: 0, h: 0 });
 
   // ============================================
   // CHAT & UI
@@ -424,13 +486,30 @@ const TutorSession = () => {
 
   const canvasRef = useRef(null);
   const ctxRef = useRef(null);
+  const wrapperRef = useRef(null);
+  const pdfCanvasRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const renderTaskRef = useRef(null);
   const messagesEndRef = useRef(null);
   const chatInputRef = useRef(null);
   const emojiPickerRef = useRef(null);
   const timerRef = useRef(null);
-  const drawingDataRef = useRef([]);
   const typingTimeoutRef = useRef(null);
   const channelRef = useRef(null);
+
+  // drawing state lives in refs (fast, no stale closures)
+  const drawingDataRef = useRef([]);            // strokes of the page being shown
+  const pageStrokesRef = useRef({});            // tutor: strokes saved per page
+  const redoRef = useRef([]);
+  const isDrawingRef = useRef(false);
+  const lastBroadcastRef = useRef(0);
+  const sharedDocRef = useRef(null);
+  const currentPageRef = useRef(1);
+  const broadcastWBRef = useRef(broadcastWhiteboardUpdate);
+
+  useEffect(() => { sharedDocRef.current = sharedDoc; }, [sharedDoc]);
+  useEffect(() => { currentPageRef.current = currentPage; }, [currentPage]);
+  useEffect(() => { broadcastWBRef.current = broadcastWhiteboardUpdate; });
 
   const getSenderColor = (name) => {
     const colors = ['#ef4444', '#10b981', '#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899'];
@@ -439,135 +518,230 @@ const TutorSession = () => {
   };
 
   // ============================================
-  // CANVAS SETUP
+  // CANVAS: paint + size
+  // ============================================
+  const redraw = useCallback(() => {
+    const canvas = canvasRef.current;
+    const ctx = ctxRef.current;
+    if (!canvas || !ctx) return;
+    const dpr = window.devicePixelRatio || 1;
+    const cw = canvas.width / dpr;
+    const ch = canvas.height / dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cw, ch);
+    drawingDataRef.current.forEach(stroke => paintStroke(ctx, stroke, cw, ch));
+  }, []);
+
+  const setStrokes = useCallback((next) => {
+    drawingDataRef.current = Array.isArray(next) ? next : [];
+    redraw();
+  }, [redraw]);
+
+  // keep the drawing canvas sharp and in step with the stage size
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return undefined;
+    const stage = canvas.parentElement;
+
+    const apply = () => {
+      const r = stage.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(r.width * dpr);
+      canvas.height = Math.round(r.height * dpr);
+      ctxRef.current = canvas.getContext('2d');
+      redraw();
+    };
+
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(stage);
+    return () => ro.disconnect();
+  }, [sessionReady, redraw]);
+
+  // size of the area the stage has to fit in
+  useEffect(() => {
+    const el = wrapperRef.current;
+    if (!el) return undefined;
+    const measure = () => setWrapSize({ w: el.clientWidth, h: el.clientHeight });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [sessionReady, isFullscreen]);
+
+  // With a PDF: a page-shaped stage that fits the area. Without: fill it.
+  const stage = useMemo(() => {
+    if (!sharedDoc || !pageAspect || !wrapSize.w || !wrapSize.h) {
+      return { fit: false, w: '100%', h: '100%' };
+    }
+    const pad = 10;
+    const availW = Math.max(wrapSize.w - pad * 2, 50);
+    const availH = Math.max(wrapSize.h - pad * 2, 50);
+    const w = Math.floor(Math.min(availW, availH * pageAspect));
+    return { fit: true, w, h: Math.floor(w / pageAspect) };
+  }, [sharedDoc, pageAspect, wrapSize]);
+
+  // ============================================
+  // PDF: load document + render current page
   // ============================================
   useEffect(() => {
-    const timer = setTimeout(() => {
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      ctx.lineWidth = strokeWidth; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      ctx.strokeStyle = selectedColor; ctxRef.current = ctx;
+    if (!sharedDoc?.url) {
+      setPdfDoc(null);
+      setPageAspect(null);
+      setPdfLoading(false);
+      return undefined;
+    }
 
-      const resizeCanvas = () => {
-        const rect = canvas.parentElement?.getBoundingClientRect();
-        if (!rect) return;
-        const dpr = window.devicePixelRatio || 1;
-        canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
-        canvas.style.width = rect.width + 'px'; canvas.style.height = rect.height + 'px';
-        ctx.scale(dpr, dpr);
-        if (drawingData.length > 0) redrawCanvas();
-      };
-      resizeCanvas();
-      window.addEventListener('resize', resizeCanvas);
+    let cancelled = false;
+    setPdfLoading(true);
+    const task = pdfjsLib.getDocument({ url: sharedDoc.url });
 
-      const preventScroll = (e) => { if (userRole === 'tutor') e.preventDefault(); };
-      canvas.addEventListener('touchstart', preventScroll, { passive: false });
-      canvas.addEventListener('touchmove', preventScroll, { passive: false });
+    task.promise
+      .then((doc) => {
+        if (cancelled) { doc.destroy(); return; }
+        setPdfDoc(doc);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        console.error('PDF load error:', err);
+        setPdfLoading(false);
+        setShareError('Could not load the shared file.');
+      });
 
-      return () => {
-        window.removeEventListener('resize', resizeCanvas);
-        canvas.removeEventListener('touchstart', preventScroll);
-        canvas.removeEventListener('touchmove', preventScroll);
-      };
-    }, 100);
-    return () => clearTimeout(timer);
-  }, [strokeWidth, selectedColor, sessionReady, userRole, isFullscreen]);
+    return () => {
+      cancelled = true;
+      try { task.destroy(); } catch (e) {}
+    };
+  }, [sharedDoc?.url]);
 
-  const redrawCanvas = useCallback(() => {
-    const ctx = ctxRef.current; const canvas = canvasRef.current;
-    if (!ctx || !canvas) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    drawingData.forEach(path => {
-      if (!path || !path.points || path.points.length < 2) return;
-      ctx.beginPath();
-      ctx.moveTo(path.points[0].x, path.points[0].y);
-      for (let i = 1; i < path.points.length; i++) ctx.lineTo(path.points[i].x, path.points[i].y);
-      ctx.strokeStyle = path.color || '#1a1a2e'; ctx.lineWidth = path.width || 3;
-      ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
+  const stagePixelWidth = stage.fit ? stage.w : 0;
+
+  useEffect(() => {
+    if (!pdfDoc || !sharedDoc) return undefined;
+    let cancelled = false;
+
+    (async () => {
+      const page = await pdfDoc.getPage(Math.min(Math.max(currentPage, 1), pdfDoc.numPages));
+      if (cancelled) return;
+
+      const base = page.getViewport({ scale: 1 });
+      setPageAspect(base.width / base.height);
+
+      if (!stagePixelWidth || !pdfCanvasRef.current) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const viewport = page.getViewport({ scale: (stagePixelWidth / base.width) * dpr });
+      const canvas = pdfCanvasRef.current;
+      canvas.width = Math.floor(viewport.width);
+      canvas.height = Math.floor(viewport.height);
+
+      if (renderTaskRef.current) { try { renderTaskRef.current.cancel(); } catch (e) {} }
+      const renderTask = page.render({ canvasContext: canvas.getContext('2d'), viewport });
+      renderTaskRef.current = renderTask;
+      await renderTask.promise;
+      if (!cancelled) setPdfLoading(false);
+    })().catch((err) => {
+      if (err?.name !== 'RenderingCancelledException') console.error('PDF render error:', err);
     });
-  }, [drawingData]);
 
-  useEffect(() => { drawingDataRef.current = drawingData; }, [drawingData]);
+    return () => { cancelled = true; };
+  }, [pdfDoc, currentPage, stagePixelWidth, sharedDoc]);
+
+  // ============================================
+  // DRAWING (tutor only, pointer events = mouse + touch + stylus)
+  // ============================================
+  const getPoint = (e) => {
+    const rect = canvasRef.current.getBoundingClientRect();
+    return {
+      x: Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)),
+      y: Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height))
+    };
+  };
 
   const startDrawing = (e) => {
-    if (userRole !== 'tutor' || !ctxRef.current) return;
+    if (userRole !== 'tutor' || !canvasRef.current) return;
     e.preventDefault();
-    const canvas = canvasRef.current; const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    const clientX = e.clientX || e.touches?.[0]?.clientX || 0;
-    const clientY = e.clientY || e.touches?.[0]?.clientY || 0;
-    const x = (clientX - rect.left) * (canvas.width / rect.width / dpr);
-    const y = (clientY - rect.top) * (canvas.height / rect.height / dpr);
-    setIsDrawing(true); setLastPos({ x, y });
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
+
+    isDrawingRef.current = true;
+    redoRef.current = [];
+    drawingDataRef.current = [
+      ...drawingDataRef.current,
+      { tool: currentTool, color: selectedColor, width: strokeWidth, points: [getPoint(e)] }
+    ];
+    redraw();
     setSessionStats(prev => ({ ...prev, whiteboardActions: prev.whiteboardActions + 1 }));
   };
 
   const draw = (e) => {
-    if (!isDrawing || userRole !== 'tutor' || !ctxRef.current) return;
+    if (!isDrawingRef.current || userRole !== 'tutor') return;
     e.preventDefault();
-    const canvas = canvasRef.current; const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    const clientX = e.clientX || e.touches?.[0]?.clientX || 0;
-    const clientY = e.clientY || e.touches?.[0]?.clientY || 0;
-    const x = (clientX - rect.left) * (canvas.width / rect.width / dpr);
-    const y = (clientY - rect.top) * (canvas.height / rect.height / dpr);
-    const ctx = ctxRef.current;
-    ctx.beginPath(); ctx.moveTo(lastPos.x, lastPos.y); ctx.lineTo(x, y);
-    ctx.strokeStyle = selectedColor; ctx.lineWidth = strokeWidth;
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
-    setDrawingData(prev => {
-      const nd = [...prev];
-      if (nd.length > 0) {
-        const lp = nd[nd.length - 1];
-        if (lp.color === selectedColor && lp.width === strokeWidth) { lp.points.push({ x, y }); return nd; }
-      }
-      nd.push({ points: [{ x, y }], color: selectedColor, width: strokeWidth });
-      return nd;
-    });
-    setLastPos({ x, y });
+    const strokes = drawingDataRef.current;
+    const last = strokes[strokes.length - 1];
+    if (!last) return;
+    last.points.push(getPoint(e));
+    redraw();
+
+    // live feel: students see the stroke as it is written
+    const now = Date.now();
+    if (now - lastBroadcastRef.current > 120) {
+      lastBroadcastRef.current = now;
+      broadcastWBRef.current('draw', drawingDataRef.current);
+    }
   };
 
   const stopDrawing = () => {
-    if (isDrawing && userRole === 'tutor') {
-      broadcastWhiteboardUpdate('draw', drawingDataRef.current);
+    if (!isDrawingRef.current) return;
+    isDrawingRef.current = false;
+    if (userRole === 'tutor') {
+      pageStrokesRef.current[currentPageRef.current] = drawingDataRef.current;
+      broadcastWBRef.current('draw', drawingDataRef.current);
     }
-    setIsDrawing(false); setLastPos(null);
   };
 
   const clearWhiteboard = () => {
-    if (userRole !== 'tutor' || !ctxRef.current) return;
-    const canvas = canvasRef.current; const ctx = ctxRef.current;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    setDrawingData([]); clearWhiteboardRemote();
+    if (userRole !== 'tutor') return;
+    redoRef.current = [];
+    setStrokes([]);
+    pageStrokesRef.current[currentPageRef.current] = [];
+    clearWhiteboardRemote();
   };
 
   const undo = () => {
-    if (userRole !== 'tutor' || !ctxRef.current) return;
-    setDrawingData(prev => {
-      const next = prev.slice(0, -1);
-      setTimeout(() => { redrawCanvas(); broadcastWhiteboardUpdate('draw', next); }, 0);
-      return next;
-    });
+    if (userRole !== 'tutor') return;
+    const strokes = drawingDataRef.current;
+    if (!strokes.length) return;
+    redoRef.current.push(strokes[strokes.length - 1]);
+    const next = strokes.slice(0, -1);
+    setStrokes(next);
+    pageStrokesRef.current[currentPageRef.current] = next;
+    broadcastWBRef.current('draw', next);
   };
 
-  const redo = () => {};
+  const redo = () => {
+    if (userRole !== 'tutor' || !redoRef.current.length) return;
+    const stroke = redoRef.current.pop();
+    const next = [...drawingDataRef.current, stroke];
+    setStrokes(next);
+    pageStrokesRef.current[currentPageRef.current] = next;
+    broadcastWBRef.current('draw', next);
+  };
 
   // ============================================
-  // WHITEBOARD MESSAGE HANDLERS
+  // WHITEBOARD MESSAGE HANDLERS (from WebRTC hook)
   // ============================================
   useEffect(() => {
     const handleWhiteboardUpdate = (event) => {
       const { action, data } = event.detail || {};
-      if (Array.isArray(data)) { setDrawingData(data); setTimeout(() => redrawCanvas(), 20); }
-      else if (action === 'clear') { setDrawingData([]); setTimeout(() => redrawCanvas(), 20); }
+      if (Array.isArray(data)) setStrokes(data);
+      else if (action === 'clear') setStrokes([]);
     };
     const handleWhiteboardSync = (event) => {
       const { data } = event.detail || {};
-      if (Array.isArray(data)) { setDrawingData(data); setTimeout(() => redrawCanvas(), 20); }
+      if (Array.isArray(data)) setStrokes(data);
     };
-    const handleClearWhiteboard = () => { setDrawingData([]); setTimeout(() => redrawCanvas(), 20); };
+    const handleClearWhiteboard = () => setStrokes([]);
     window.addEventListener('whiteboard-update', handleWhiteboardUpdate);
     window.addEventListener('whiteboard-sync', handleWhiteboardSync);
     window.addEventListener('clear-whiteboard', handleClearWhiteboard);
@@ -576,13 +750,141 @@ const TutorSession = () => {
       window.removeEventListener('whiteboard-sync', handleWhiteboardSync);
       window.removeEventListener('clear-whiteboard', handleClearWhiteboard);
     };
-  }, [redrawCanvas]);
+  }, [setStrokes]);
 
   // ============================================
-  // CHAT MESSAGE HANDLERS (SUPABASE REALTIME)
+  // SLIDE SHARING: tutor actions
+  // ============================================
+  const sendSlideState = useCallback((doc, page) => {
+    if (!channelRef.current || !doc) return;
+    channelRef.current.send({
+      type: 'broadcast',
+      event: 'slide_state',
+      payload: { url: doc.url, name: doc.name, numPages: doc.numPages, page, senderId: userId }
+    });
+  }, [userId]);
+
+  const handleFilePicked = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || userRole !== 'tutor') return;
+
+    setShareError('');
+
+    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+      setShareError('Please choose a PDF file.');
+      return;
+    }
+    if (file.size > MAX_PDF_MB * 1024 * 1024) {
+      setShareError(`That file is too big. The limit is ${MAX_PDF_MB} MB.`);
+      return;
+    }
+
+    setUploading(true);
+    try {
+      // 1. make sure it really is a readable PDF and count the pages
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const probe = await pdfjsLib.getDocument({ data: bytes }).promise;
+      const numPages = probe.numPages;
+      probe.destroy();
+
+      // 2. upload so every participant can open it
+      const safeName = file.name.replace(/[^\w.\-]+/g, '_');
+      const path = `${sessionId}/${Date.now()}-${safeName}`;
+      const { error: uploadError } = await supabase.storage
+        .from(SLIDES_BUCKET)
+        .upload(path, file, { contentType: 'application/pdf', cacheControl: '3600', upsert: false });
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = supabase.storage.from(SLIDES_BUCKET).getPublicUrl(path);
+
+      // 3. start from a clean page 1 and tell the students
+      pageStrokesRef.current = {};
+      redoRef.current = [];
+      setStrokes([]);
+      clearWhiteboardRemote();
+
+      const doc = { url: urlData.publicUrl, name: file.name, numPages };
+      setSharedDoc(doc);
+      setCurrentPage(1);
+      currentPageRef.current = 1;
+      sendSlideState(doc, 1);
+
+      supabase.from('messages').insert([{
+        session_id: sessionId,
+        sender_id: 'system',
+        sender_name: 'System',
+        sender_role: 'system',
+        message: `${userName} shared "${file.name}"`,
+        type: 'system'
+      }]);
+    } catch (err) {
+      console.error('Share file error:', err);
+      setShareError(
+        err?.message?.toLowerCase().includes('bucket')
+          ? 'File storage is not set up yet. Ask an admin to create the "session-slides" bucket.'
+          : 'Could not share that file. Please try again.'
+      );
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const goToPage = useCallback((n) => {
+    const doc = sharedDocRef.current;
+    if (userRole !== 'tutor' || !doc) return;
+    if (n < 1 || n > doc.numPages || n === currentPageRef.current) return;
+
+    // keep what was written on the page we are leaving
+    pageStrokesRef.current[currentPageRef.current] = drawingDataRef.current;
+
+    const strokes = pageStrokesRef.current[n] || [];
+    redoRef.current = [];
+    setStrokes(strokes);
+    setCurrentPage(n);
+    currentPageRef.current = n;
+
+    channelRef.current?.send({ type: 'broadcast', event: 'slide_page', payload: { page: n } });
+    broadcastWBRef.current('draw', strokes);
+  }, [userRole, setStrokes]);
+
+  const stopSharing = useCallback(() => {
+    if (userRole !== 'tutor') return;
+    channelRef.current?.send({ type: 'broadcast', event: 'slide_stop', payload: {} });
+    pageStrokesRef.current = {};
+    redoRef.current = [];
+    setStrokes([]);
+    clearWhiteboardRemote();
+    setSharedDoc(null);
+    setCurrentPage(1);
+    currentPageRef.current = 1;
+  }, [userRole, setStrokes, clearWhiteboardRemote]);
+
+  // ← / → change slides (tutor, when not typing in chat)
+  useEffect(() => {
+    if (userRole !== 'tutor' || !sharedDoc) return undefined;
+    const onKey = (e) => {
+      const tag = (document.activeElement?.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') goToPage(currentPageRef.current + 1);
+      if (e.key === 'ArrowLeft' || e.key === 'PageUp') goToPage(currentPageRef.current - 1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [userRole, sharedDoc, goToPage]);
+
+  // when a new person joins, the tutor re-sends the slide + what is written on it
+  useEffect(() => {
+    if (userRole !== 'tutor' || !sharedDocRef.current) return;
+    sendSlideState(sharedDocRef.current, currentPageRef.current);
+    broadcastWBRef.current('draw', drawingDataRef.current);
+  }, [participants.length, userRole, sendSlideState]);
+
+  // ============================================
+  // CHAT + SLIDE MESSAGES (SUPABASE REALTIME)
   // ============================================
   useEffect(() => {
-    if (!sessionId || !userId) return;
+    if (!sessionId || !userId) return undefined;
 
     const fetchMessages = async () => {
       const { data } = await supabase
@@ -620,12 +922,47 @@ const TutorSession = () => {
           setTypingUsers([]);
         }
       })
-      .subscribe();
+      // ---- slide sharing ----
+      .on('broadcast', { event: 'slide_state' }, ({ payload }) => {
+        if (!payload || payload.senderId === userId) return;
+        setSharedDoc(prev => {
+          if (prev?.url === payload.url) return { ...prev, numPages: payload.numPages };
+          drawingDataRef.current = [];
+          return { url: payload.url, name: payload.name, numPages: payload.numPages };
+        });
+        setCurrentPage(payload.page || 1);
+        currentPageRef.current = payload.page || 1;
+      })
+      .on('broadcast', { event: 'slide_page' }, ({ payload }) => {
+        if (userRole === 'tutor' || !payload) return;
+        drawingDataRef.current = [];   // clear old page ink right away
+        redraw();
+        setCurrentPage(payload.page || 1);
+        currentPageRef.current = payload.page || 1;
+      })
+      .on('broadcast', { event: 'slide_stop' }, () => {
+        if (userRole === 'tutor') return;
+        drawingDataRef.current = [];
+        redraw();
+        setSharedDoc(null);
+        setCurrentPage(1);
+      })
+      .on('broadcast', { event: 'slides_request' }, () => {
+        // a student just arrived and asks what is being shown
+        if (userRole !== 'tutor' || !sharedDocRef.current) return;
+        sendSlideState(sharedDocRef.current, currentPageRef.current);
+        broadcastWBRef.current('draw', drawingDataRef.current);
+      })
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED' && userRole !== 'tutor') {
+          channel.send({ type: 'broadcast', event: 'slides_request', payload: { userId } });
+        }
+      });
 
     channelRef.current = channel;
 
     return () => supabase.removeChannel(channel);
-  }, [sessionId, userId, userRole]);
+  }, [sessionId, userId, userRole, redraw, sendSlideState]);
 
   // ============================================
   // TIMERS, EFFECTS
@@ -657,6 +994,13 @@ const TutorSession = () => {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
   useEffect(() => { if (!isMobile) setShowChat(false); }, [isMobile]);
+
+  // auto-hide share errors
+  useEffect(() => {
+    if (!shareError) return undefined;
+    const t = setTimeout(() => setShareError(''), 6000);
+    return () => clearTimeout(t);
+  }, [shareError]);
 
   const formatTime = (seconds) => {
     const mins = Math.floor(seconds / 60); const secs = seconds % 60;
@@ -756,6 +1100,10 @@ const TutorSession = () => {
     setSessionStats(prev => ({ ...prev, duration }));
     setSessionEnded(true);
 
+    if (userRole === 'tutor' && sharedDocRef.current) {
+      channelRef.current?.send({ type: 'broadcast', event: 'slide_stop', payload: {} });
+    }
+
     leaveWebRTCSession();
 
     try {
@@ -852,10 +1200,49 @@ const TutorSession = () => {
           <div className="whiteboard-area" style={{ height: '100%' }}>
             <div className="whiteboard-header">
               <h4>✏️ Interactive Whiteboard {!isTutorUser && <span style={{ fontSize: '11px', color: '#ef4444' }}>(View Only)</span>}</h4>
+
+              {/* ===== Slide sharing controls ===== */}
+              <div className="slide-share-bar">
+                {isTutorUser && (
+                  <>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="application/pdf,.pdf"
+                      onChange={handleFilePicked}
+                      style={{ display: 'none' }}
+                    />
+                    <button
+                      type="button"
+                      className="slide-btn primary"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={uploading}
+                      title="Upload a PDF and share it with everyone in the session"
+                    >
+                      {uploading ? 'Uploading…' : '📎 Upload and Share file'}
+                    </button>
+                  </>
+                )}
+
+                {sharedDoc && (
+                  <>
+                    <span className="slide-chip" title={sharedDoc.name}>
+                      📄 {sharedDoc.name}
+                    </span>
+                    {isTutorUser && (
+                      <button type="button" className="slide-btn" onClick={stopSharing}>
+                        Stop sharing
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+
               <div className="whiteboard-tools">
                 {isTutorUser ? (
                   <>
                     <button className={`tool-btn ${currentTool === 'pen' ? 'active' : ''}`} onClick={() => setCurrentTool('pen')} title="Pen">✏️</button>
+                    <button className={`tool-btn ${currentTool === 'highlighter' ? 'active' : ''}`} onClick={() => setCurrentTool('highlighter')} title="Highlighter">🖍️</button>
                     <button className={`tool-btn ${currentTool === 'eraser' ? 'active' : ''}`} onClick={() => setCurrentTool('eraser')} title="Eraser">🧹</button>
                     <input type="color" value={selectedColor} onChange={(e) => setSelectedColor(e.target.value)} className="color-picker" title="Color" />
                     <select value={strokeWidth} onChange={(e) => setStrokeWidth(Number(e.target.value))} className="stroke-select">
@@ -863,7 +1250,7 @@ const TutorSession = () => {
                     </select>
                     <button className="tool-btn" onClick={undo} title="Undo">↩️</button>
                     <button className="tool-btn" onClick={redo} title="Redo">↪️</button>
-                    <button className="tool-btn clear" onClick={clearWhiteboard} title="Clear">🗑️</button>
+                    <button className="tool-btn clear" onClick={clearWhiteboard} title="Clear this page">🗑️</button>
                     <button className="tool-btn" onClick={() => setIsFullscreen(!isFullscreen)} title="Toggle Fullscreen">
                       {isFullscreen ? '🗗' : '⛶'}
                     </button>
@@ -875,8 +1262,44 @@ const TutorSession = () => {
                 )}
               </div>
             </div>
-            <div className="whiteboard-wrapper">
-              <canvas ref={canvasRef} onMouseDown={startDrawing} onMouseMove={draw} onMouseUp={stopDrawing} onMouseLeave={stopDrawing} onTouchStart={startDrawing} onTouchMove={draw} onTouchEnd={stopDrawing} style={{ cursor: isTutorUser ? 'crosshair' : 'default' }} />
+
+            {shareError && <div className="slide-error" role="alert">{shareError}</div>}
+
+            <div ref={wrapperRef} className={`whiteboard-wrapper ${sharedDoc ? 'has-doc' : ''}`}>
+              <div
+                className={`slide-stage ${stage.fit ? 'fit' : ''}`}
+                style={{ width: stage.w, height: stage.h }}
+              >
+                {sharedDoc && <canvas ref={pdfCanvasRef} className="pdf-canvas" />}
+                <canvas
+                  ref={canvasRef}
+                  className="draw-canvas"
+                  onPointerDown={startDrawing}
+                  onPointerMove={draw}
+                  onPointerUp={stopDrawing}
+                  onPointerCancel={stopDrawing}
+                  onPointerLeave={stopDrawing}
+                  style={{ cursor: isTutorUser ? 'crosshair' : 'default' }}
+                />
+              </div>
+
+              {sharedDoc && pdfLoading && (
+                <div className="slide-loading">Loading slides…</div>
+              )}
+
+              {sharedDoc && (
+                <div className="slide-nav">
+                  {isTutorUser ? (
+                    <>
+                      <button type="button" className="slide-nav-btn" onClick={() => goToPage(currentPage - 1)} disabled={currentPage <= 1} aria-label="Previous slide">‹</button>
+                      <span className="slide-nav-count">{currentPage} / {sharedDoc.numPages}</span>
+                      <button type="button" className="slide-nav-btn" onClick={() => goToPage(currentPage + 1)} disabled={currentPage >= sharedDoc.numPages} aria-label="Next slide">›</button>
+                    </>
+                  ) : (
+                    <span className="slide-nav-count">Slide {currentPage} / {sharedDoc.numPages}</span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 

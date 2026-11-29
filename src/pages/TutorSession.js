@@ -788,19 +788,25 @@ const TutorSession = () => {
       const numPages = probe.numPages;
       probe.destroy();
 
-      // 2. upload so every participant can open it
-      const safeName = file.name.replace(/[^\w.\-]+/g, '_');
-      const path = `${sessionId}/${Date.now()}-${safeName}`;
-      const { error: uploadError } = await supabase.storage
-        .from(SLIDES_BUCKET)
-        .upload(path, file, {
-          contentType: 'application/pdf',
-          cacheControl: '3600',
-          upsert: false
-        });
-      if (uploadError) throw uploadError;
+      // 2. upload via OUR BACKEND (service role bypasses Supabase RLS)
+      const API_URL = process.env.REACT_APP_API_URL || 'https://eduspantech-backend.onrender.com/api';
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('sessionId', sessionId);
 
-      const { data: urlData } = supabase.storage.from(SLIDES_BUCKET).getPublicUrl(path);
+      const uploadRes = await fetch(`${API_URL}/upload/session-slides`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('accessToken') || ''}` },
+        body: formData
+      });
+
+      if (!uploadRes.ok) {
+        const errData = await uploadRes.json().catch(() => ({}));
+        throw new Error(errData.error || `Upload failed (${uploadRes.status})`);
+      }
+
+      const { url } = await uploadRes.json();
+      if (!url) throw new Error('Backend did not return a file URL');
 
       // 3. start from a clean page 1 and tell the students
       pageStrokesRef.current = {};
@@ -808,7 +814,7 @@ const TutorSession = () => {
       setStrokes([]);
       clearWhiteboardRemote();
 
-      const doc = { url: urlData.publicUrl, name: file.name, numPages };
+      const doc = { url, name: file.name, numPages };
       setSharedDoc(doc);
       setCurrentPage(1);
       currentPageRef.current = 1;
@@ -824,13 +830,7 @@ const TutorSession = () => {
       }]);
     } catch (err) {
       console.error('Share file error:', err);
-      setShareError(
-        err?.message?.toLowerCase().includes('bucket')
-          ? 'File storage is not set up yet. Ask an admin to create the "session-slides" bucket.'
-          : err?.message?.toLowerCase().includes('row-level security')
-          ? 'Upload permission denied. The storage bucket policy needs to allow uploads for logged-in users.'
-          : 'Could not share that file. Please try again.'
-      );
+      setShareError(err?.message || 'Could not share that file. Please try again.');
     } finally {
       setUploading(false);
     }

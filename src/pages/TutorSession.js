@@ -12,7 +12,8 @@ import './TutorSessionSlides.css';
 // ============================================
 // CRITICAL FIX: Point to the local worker file in the public folder.
 // This bypasses all CDN/CORS issues and guarantees the PDF will render.
-pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.js';
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
 const SLIDES_BUCKET = 'session-slides';   // public Supabase Storage bucket
 const MAX_PDF_MB = 25;

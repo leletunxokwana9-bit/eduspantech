@@ -1,7 +1,12 @@
 // src/pages/TutorSession.js
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useNavigate, useLocation, useParams } from 'react-router-dom';
+// Replace the CDN URL with this local import
 import * as pdfjsLib from 'pdfjs-dist';
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+  'pdfjs-dist/build/pdf.worker.min.js',
+  import.meta.url
+).toString();
 import useWebRTC from '../hooks/useWebRTC';
 import { supabase } from '../services/supabaseClient';
 import './TutorSession.css';

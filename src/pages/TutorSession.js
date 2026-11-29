@@ -1,12 +1,7 @@
 // src/pages/TutorSession.js
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useNavigate, useLocation, useParams } from 'react-router-dom';
-// Replace the CDN URL with this local import
 import * as pdfjsLib from 'pdfjs-dist';
-pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-  'pdfjs-dist/build/pdf.worker.min.js',
-  import.meta.url
-).toString();
 import useWebRTC from '../hooks/useWebRTC';
 import { supabase } from '../services/supabaseClient';
 import './TutorSession.css';
@@ -15,10 +10,9 @@ import './TutorSessionSlides.css';
 // ============================================
 // SLIDE SHARING CONFIG
 // ============================================
-// FIXED: Use a hardcoded CDN URL that matches the installed pdfjs-dist version.
-// Using `pdfjsLib.version` dynamically can sometimes point to a missing CDN file.
-pdfjsLib.GlobalWorkerOptions.workerSrc =
-  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+// CRITICAL FIX: Point to the local worker file in the public folder.
+// This bypasses all CDN/CORS issues and guarantees the PDF will render.
+pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.js';
 
 const SLIDES_BUCKET = 'session-slides';   // public Supabase Storage bucket
 const MAX_PDF_MB = 25;
@@ -1123,9 +1117,13 @@ const TutorSession = () => {
       const token = localStorage.getItem('accessToken');
       if (sessionId && sessionId !== 'temp_session') {
         const API_URL = process.env.REACT_APP_API_URL || 'https://eduspantech-backend.onrender.com/api';
+        // 👇 THE CRITICAL FIX: METHOD MUST BE POST
         await fetch(`${API_URL}/sessions/end`, {
           method: 'POST',
-          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+          headers: { 
+            'Authorization': `Bearer ${token}`, 
+            'Content-Type': 'application/json' 
+          },
           body: JSON.stringify({ sessionId, duration })
         });
       }

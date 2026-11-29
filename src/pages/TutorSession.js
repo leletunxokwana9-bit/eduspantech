@@ -10,8 +10,10 @@ import './TutorSessionSlides.css';
 // ============================================
 // SLIDE SHARING CONFIG
 // ============================================
+// FIXED: Use a hardcoded CDN URL that matches the installed pdfjs-dist version.
+// Using `pdfjsLib.version` dynamically can sometimes point to a missing CDN file.
 pdfjsLib.GlobalWorkerOptions.workerSrc =
-  `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
 const SLIDES_BUCKET = 'session-slides';   // public Supabase Storage bucket
 const MAX_PDF_MB = 25;

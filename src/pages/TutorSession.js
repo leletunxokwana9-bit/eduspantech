@@ -10,7 +10,9 @@ import './TutorSessionSlides.css';
 // ============================================
 // SLIDE SHARING CONFIG
 // ============================================
-// Use CDN to avoid Webpack "fake worker" issues
+// Use CDN to avoid Webpack "fake worker" issues.
+// NOTE: pdfjs-dist v4+ ships the worker as .mjs. If your version is v4 or newer,
+// change "pdf.worker.min.js" below to "pdf.worker.min.mjs".
 pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
 
 const SLIDES_BUCKET = 'session-slides';
@@ -584,28 +586,37 @@ const TutorSession = () => {
     }
 
     let cancelled = false;
+    setPdfDoc(null);
+    setPageAspect(null);
     setPdfLoading(true);
-    setShareError(''); 
+    setShareError('');
 
     const loadPdf = async () => {
       try {
         const response = await fetch(sharedDoc.url);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        
+
         const arrayBuffer = await response.arrayBuffer();
-        const uint8Array = new Uint8Array(arrayBuffer);
-        
         if (cancelled) return;
 
-        const loadingTask = pdfjsLib.getDocument({ data: uint8Array });
+        const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) });
         const doc = await loadingTask.promise;
-        
         if (cancelled) { doc.destroy(); return; }
+
+        // Read page 1's shape NOW so the stage can size itself.
+        // This is what breaks the deadlock: the render effect needs
+        // stagePixelWidth, which needs pageAspect, which used to be
+        // set only inside the render effect.
+        const firstPage = await doc.getPage(1);
+        const vp = firstPage.getViewport({ scale: 1 });
+        if (cancelled) { doc.destroy(); return; }
+
+        setPageAspect(vp.width / vp.height);
         setPdfDoc(doc);
       } catch (err) {
         if (cancelled) return;
         console.error('PDF load error:', err);
-        setPdfLoading(false); 
+        setPdfLoading(false);
         setShareError(`Failed to load PDF: ${err.message || 'Unknown error'}`);
       }
     };
@@ -623,58 +634,55 @@ const TutorSession = () => {
   // PDF: render current page
   // ============================================
   useEffect(() => {
-    if (!pdfDoc || !sharedDoc) return undefined;
+    // Not ready yet. This effect re-runs when pdfDoc or stagePixelWidth change.
+    if (!pdfDoc || !stagePixelWidth || !pdfCanvasRef.current) return undefined;
+
     let cancelled = false;
 
     const renderPage = async () => {
       try {
-        let attempts = 0;
-        while ((!stagePixelWidth || !pdfCanvasRef.current) && attempts < 10) {
-          await new Promise(r => setTimeout(r, 100));
-          attempts++;
-        }
-        
-        if (cancelled) return;
-        if (!stagePixelWidth || !pdfCanvasRef.current) {
-          setPdfLoading(false);
-          return;
-        }
-
-        const page = await pdfDoc.getPage(Math.min(Math.max(currentPage, 1), pdfDoc.numPages));
+        const pageNum = Math.min(Math.max(currentPage, 1), pdfDoc.numPages);
+        const page = await pdfDoc.getPage(pageNum);
         if (cancelled) return;
 
         const base = page.getViewport({ scale: 1 });
         setPageAspect(base.width / base.height);
 
         const dpr = window.devicePixelRatio || 1;
-        const viewport = page.getViewport({ scale: (stagePixelWidth / base.width) * dpr });
+        const viewport = page.getViewport({
+          scale: (stagePixelWidth / base.width) * dpr
+        });
+
         const canvas = pdfCanvasRef.current;
-        
+        if (!canvas) return;
+
+        // Cancel any previous render BEFORE resizing the canvas
+        if (renderTaskRef.current) {
+          try { renderTaskRef.current.cancel(); } catch (e) {}
+        }
+
         canvas.width = Math.floor(viewport.width);
         canvas.height = Math.floor(viewport.height);
 
-        if (renderTaskRef.current) { 
-          try { renderTaskRef.current.cancel(); } catch (e) {} 
-        }
-        
-        const renderTask = page.render({ canvasContext: canvas.getContext('2d'), viewport });
+        const renderTask = page.render({
+          canvasContext: canvas.getContext('2d'),
+          viewport
+        });
         renderTaskRef.current = renderTask;
-        
+
         await renderTask.promise;
-        
         if (!cancelled) setPdfLoading(false);
       } catch (err) {
-        if (err?.name !== 'RenderingCancelledException') {
-          console.error('PDF render error:', err);
-          if (!cancelled) setPdfLoading(false);
-        }
+        if (err?.name === 'RenderingCancelledException') return;
+        console.error('PDF render error:', err);
+        if (!cancelled) setPdfLoading(false);
       }
     };
 
     renderPage();
 
     return () => { cancelled = true; };
-  }, [pdfDoc, currentPage, stagePixelWidth, sharedDoc]);
+  }, [pdfDoc, currentPage, stagePixelWidth]);
 
   // ============================================
   // DRAWING (tutor only, pointer events = mouse + touch + stylus)

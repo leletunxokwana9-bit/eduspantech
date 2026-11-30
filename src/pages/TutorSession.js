@@ -10,9 +10,8 @@ import './TutorSessionSlides.css';
 // ============================================
 // SLIDE SHARING CONFIG
 // ============================================
-// Tell Webpack to bundle the worker directly from node_modules
-import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.min.js';
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
+// CRITICAL FIX: Use CDN for the worker to avoid Webpack bundling issues and "fake worker" warnings
+pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
 
 const SLIDES_BUCKET = 'session-slides';
 const MAX_PDF_MB = 25;
@@ -54,7 +53,6 @@ const SoundGenerator = {
       o.start(audioCtx.currentTime); o.stop(audioCtx.currentTime + 0.3);
     } catch (e) {}
   },
-  // ✅ Soft, gentle two-tone beep for the waiting room (Zoom/Meet style)
   playWaitingBeep: () => {
     try {
       const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -106,7 +104,6 @@ const WaitingForTutor = ({ onLeave, tutorName, sessionTopic }) => {
   const dotIntervalRef = useRef(null);
   const timerIntervalRef = useRef(null);
 
-  // Animated dots for "Waiting for tutor..."
   useEffect(() => {
     dotIntervalRef.current = setInterval(() => {
       setDotCount(prev => (prev % 3) + 1);
@@ -114,7 +111,6 @@ const WaitingForTutor = ({ onLeave, tutorName, sessionTopic }) => {
     return () => clearInterval(dotIntervalRef.current);
   }, []);
 
-  // Elapsed time counter
   useEffect(() => {
     timerIntervalRef.current = setInterval(() => {
       setElapsedSeconds(prev => prev + 1);
@@ -122,7 +118,6 @@ const WaitingForTutor = ({ onLeave, tutorName, sessionTopic }) => {
     return () => clearInterval(timerIntervalRef.current);
   }, []);
 
-  // Soft periodic beeping (every 3 seconds) - like a call waiting
   useEffect(() => {
     if (isMuted) return;
 
@@ -148,7 +143,6 @@ const WaitingForTutor = ({ onLeave, tutorName, sessionTopic }) => {
 
   return (
     <div className="waiting-room">
-      {/* Animated background orbs */}
       <div className="waiting-bg">
         <div className="waiting-orb orb-a"></div>
         <div className="waiting-orb orb-b"></div>
@@ -156,7 +150,6 @@ const WaitingForTutor = ({ onLeave, tutorName, sessionTopic }) => {
       </div>
 
       <div className="waiting-card">
-        {/* Top bar with session info */}
         <div className="waiting-topbar">
           <div className="waiting-session-info">
             <span className="waiting-live-badge">
@@ -176,7 +169,6 @@ const WaitingForTutor = ({ onLeave, tutorName, sessionTopic }) => {
           </button>
         </div>
 
-        {/* Main content */}
         <div className="waiting-main">
           <div className="waiting-avatar-container">
             <div className="waiting-ring ring-1"></div>
@@ -227,7 +219,6 @@ const WaitingForTutor = ({ onLeave, tutorName, sessionTopic }) => {
           </div>
         </div>
 
-        {/* Footer actions */}
         <div className="waiting-footer">
           <button className="waiting-leave-btn" onClick={onLeave}>
             Leave Waiting Room
@@ -243,10 +234,8 @@ const WaitingForTutor = ({ onLeave, tutorName, sessionTopic }) => {
 
 // ============================================
 // DRAWING HELPERS
-// Strokes store points as 0..1 fractions of the page, so what the tutor
-// writes lands on exactly the same spot of the slide on every screen.
 // ============================================
-const STROKE_BASE_WIDTH = 900; // stroke widths are "units" relative to a 900px-wide page
+const STROKE_BASE_WIDTH = 900;
 
 const paintStroke = (ctx, stroke, cw, ch) => {
   if (!stroke || !stroke.points || stroke.points.length === 0) return;
@@ -623,28 +612,35 @@ const TutorSession = () => {
     let cancelled = false;
 
     (async () => {
+      // CRITICAL FIX: Ensure the stage width is calculated before rendering
+      if (!stagePixelWidth || !pdfCanvasRef.current) return;
+
       const page = await pdfDoc.getPage(Math.min(Math.max(currentPage, 1), pdfDoc.numPages));
       if (cancelled) return;
 
       const base = page.getViewport({ scale: 1 });
       setPageAspect(base.width / base.height);
 
-      if (!stagePixelWidth || !pdfCanvasRef.current) return;
-
       const dpr = window.devicePixelRatio || 1;
       const viewport = page.getViewport({ scale: (stagePixelWidth / base.width) * dpr });
       const canvas = pdfCanvasRef.current;
+      
+      // Explicitly set the canvas backing store size
       canvas.width = Math.floor(viewport.width);
       canvas.height = Math.floor(viewport.height);
 
       if (renderTaskRef.current) { try { renderTaskRef.current.cancel(); } catch (e) {} }
       const renderTask = page.render({ canvasContext: canvas.getContext('2d'), viewport });
       renderTaskRef.current = renderTask;
-      await renderTask.promise;
+      
+      try {
+        await renderTask.promise;
+      } catch (err) {
+        if (err?.name !== 'RenderingCancelledException') console.error('PDF render error:', err);
+      }
+      
       if (!cancelled) setPdfLoading(false);
-    })().catch((err) => {
-      if (err?.name !== 'RenderingCancelledException') console.error('PDF render error:', err);
-    });
+    })();
 
     return () => { cancelled = true; };
   }, [pdfDoc, currentPage, stagePixelWidth, sharedDoc]);
@@ -979,7 +975,6 @@ const TutorSession = () => {
     return () => clearInterval(timerRef.current);
   }, []);
 
-  // ✅ Scroll only the inner chat box, NOT the page
   useEffect(() => {
     const chatBox = document.querySelector('.chat-messages');
     if (chatBox) {
@@ -1002,7 +997,6 @@ const TutorSession = () => {
   }, []);
   useEffect(() => { if (!isMobile) setShowChat(false); }, [isMobile]);
 
-  // auto-hide share errors
   useEffect(() => {
     if (!shareError) return undefined;
     const t = setTimeout(() => setShareError(''), 6000);
@@ -1117,7 +1111,6 @@ const TutorSession = () => {
       const token = localStorage.getItem('accessToken');
       if (sessionId && sessionId !== 'temp_session') {
         const API_URL = process.env.REACT_APP_API_URL || 'https://eduspantech-backend.onrender.com/api';
-        // 👇 THE CRITICAL FIX: METHOD MUST BE POST
         await fetch(`${API_URL}/sessions/end`, {
           method: 'POST',
           headers: { 

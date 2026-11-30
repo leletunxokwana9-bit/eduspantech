@@ -332,7 +332,7 @@ const TutorSession = () => {
   // ============================================
   const {
     isConnected, participants, error: webrtcError, isAudioEnabled, connectionStatus,
-    tutorJoined, toggleAudio, leaveSession: leaveWebRTCSession,
+    tutorJoined, audioBlocked, enableAudio, toggleAudio, leaveSession: leaveWebRTCSession,
     broadcastWhiteboardUpdate, clearWhiteboard: clearWhiteboardRemote
   } = useWebRTC(
     roleLoaded ? sessionId : null,
@@ -1204,6 +1204,12 @@ const TutorSession = () => {
         <div className="hand-raise-popup">
           ✋ {handRaiseNotification}
         </div>
+      )}
+
+      {audioBlocked && (
+        <button type="button" className="enable-audio-banner" onClick={enableAudio}>
+          🔊 Tap here to turn on sound
+        </button>
       )}
 
       <header className="session-header">

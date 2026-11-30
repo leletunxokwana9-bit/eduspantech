@@ -458,6 +458,7 @@ const TutorSession = () => {
   const [uploading, setUploading] = useState(false);
   const [shareError, setShareError] = useState('');
   const [wrapSize, setWrapSize] = useState({ w: 0, h: 0 });
+  const [containerH, setContainerH] = useState(null);
 
   // ============================================
   // CHAT & UI
@@ -488,6 +489,7 @@ const TutorSession = () => {
   const timerRef = useRef(null);
   const typingTimeoutRef = useRef(null);
   const channelRef = useRef(null);
+  const containerRef = useRef(null);
 
   // drawing state lives in refs (fast, no stale closures)
   const drawingDataRef = useRef([]);            // strokes of the page being shown
@@ -653,29 +655,40 @@ const TutorSession = () => {
           scale: (stagePixelWidth / base.width) * dpr
         });
 
+        // Cancel the previous render AND wait until it has really stopped.
+        // pdf.js refuses to start a new render on a canvas that is still busy
+        // ("Cannot use the same canvas during multiple render() operations"),
+        // which left the slide blank whenever the stage was resized mid-render.
+        const prev = renderTaskRef.current;
+        if (prev) {
+          try { prev.cancel(); } catch (e) {}
+          try { await prev.promise; } catch (e) {}
+          if (cancelled) return;
+        }
+
         const canvas = pdfCanvasRef.current;
         if (!canvas) return;
-
-        // Cancel any previous render BEFORE resizing the canvas
-        if (renderTaskRef.current) {
-          try { renderTaskRef.current.cancel(); } catch (e) {}
-        }
 
         canvas.width = Math.floor(viewport.width);
         canvas.height = Math.floor(viewport.height);
 
         const renderTask = page.render({
+          canvas,
           canvasContext: canvas.getContext('2d'),
           viewport
         });
         renderTaskRef.current = renderTask;
 
         await renderTask.promise;
+        console.log('📄 PDF page rendered', { pageNum, w: canvas.width, h: canvas.height });
         if (!cancelled) setPdfLoading(false);
       } catch (err) {
         if (err?.name === 'RenderingCancelledException') return;
         console.error('PDF render error:', err);
-        if (!cancelled) setPdfLoading(false);
+        if (!cancelled) {
+          setPdfLoading(false);
+          setShareError(`Could not draw the slide: ${err?.message || err}`);
+        }
       }
     };
 
@@ -1036,6 +1049,24 @@ const TutorSession = () => {
   }, []);
   useEffect(() => { if (!isMobile) setShowChat(false); }, [isMobile]);
 
+  // The site navbar sits above this page, so "100vh" is taller than the space
+  // that is really left and the bottom of the stage got cut off. Measure it.
+  useEffect(() => {
+    const fit = () => {
+      const el = containerRef.current;
+      if (!el) return;
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      setContainerH(Math.max(420, Math.floor(window.innerHeight - top)));
+    };
+    fit();
+    const t = setTimeout(fit, 300); // again once the navbar has settled
+    window.addEventListener('resize', fit);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('resize', fit);
+    };
+  }, [roleLoaded, sessionReady, showWaitingScreen]);
+
   useEffect(() => {
     if (!shareError) return undefined;
     const t = setTimeout(() => setShareError(''), 6000);
@@ -1183,7 +1214,11 @@ const TutorSession = () => {
   }
 
   return (
-    <div className="session-container dark">
+    <div
+      ref={containerRef}
+      className="session-container dark"
+      style={containerH ? { height: containerH } : undefined}
+    >
 
       {activePopup && (
         <div className={`session-popup ${activePopup.type}`}>
@@ -1322,7 +1357,7 @@ const TutorSession = () => {
                   onPointerUp={stopDrawing}
                   onPointerCancel={stopDrawing}
                   onPointerLeave={stopDrawing}
-                  style={{ cursor: isTutorUser ? 'crosshair' : 'default' }}
+                  style={{ cursor: isTutorUser ? 'crosshair' : 'default', background: 'transparent' }}
                 />
               </div>
 

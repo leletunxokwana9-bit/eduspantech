@@ -69,6 +69,7 @@
 
 .slide-stage {
   position: relative;
+  background: #fff; /* always white, so the board is never black while a slide loads */
   /* width/height are set inline by React */
 }
 .slide-stage.fit {

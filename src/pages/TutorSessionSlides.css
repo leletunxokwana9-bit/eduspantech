@@ -70,7 +70,10 @@
   position: absolute;
   top: 0;
   left: 0;
-  /* CRITICAL: No width/height here. Let pdf.js set the exact size. */
+  /* CRITICAL FIX: Force the canvases to fill the stage */
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 .pdf-canvas { z-index: 1; }
 .draw-canvas { z-index: 2; touch-action: none; }

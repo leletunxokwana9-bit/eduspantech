@@ -1761,13 +1761,7 @@ const TutorSession = () => {
             </div>
           </div>
 
-          {!isFullscreen && (
-            <div className="video-free-overlay">
-              <span><Headphones size={14} color={IC.cyan} className="ic-inline" />Audio Only</span>
-              <span className="video-free-sub">Real-time Voice + Whiteboard</span>
-            </div>
-          )}
-
+          
           <div className="whiteboard-area" style={{ height: '100%' }}>
             <div className="whiteboard-header">
               <h4>

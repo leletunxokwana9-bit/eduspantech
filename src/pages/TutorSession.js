@@ -537,6 +537,10 @@ const TutorSession = () => {
     if (!canvas) return undefined;
     const stage = canvas.parentElement;
 
+    // The drawing layer must be see-through or it hides the PDF underneath.
+    // An inline !important wins over any global "canvas { background }" rule.
+    canvas.style.setProperty('background', 'transparent', 'important');
+
     const apply = () => {
       const r = stage.getBoundingClientRect();
       if (!r.width || !r.height) return;

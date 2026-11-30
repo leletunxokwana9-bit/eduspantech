@@ -573,7 +573,7 @@ const TutorSession = () => {
   }, [sharedDoc, pageAspect, wrapSize]);
 
   // ============================================
-  // PDF: load document + render current page
+  // PDF: load document via Uint8Array (Bypasses CORS/Fetch blob issues)
   // ============================================
   useEffect(() => {
     if (!sharedDoc?.url) {
@@ -585,62 +585,97 @@ const TutorSession = () => {
 
     let cancelled = false;
     setPdfLoading(true);
-    const task = pdfjsLib.getDocument({ url: sharedDoc.url });
+    setShareError(''); 
 
-    task.promise
-      .then((doc) => {
+    const loadPdf = async () => {
+      try {
+        // 1. Fetch the file as a blob
+        const response = await fetch(sharedDoc.url);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        
+        // 2. Convert to arrayBuffer, then to Uint8Array
+        const arrayBuffer = await response.arrayBuffer();
+        const uint8Array = new Uint8Array(arrayBuffer);
+        
+        if (cancelled) return;
+
+        // 3. Pass the Uint8Array directly to PDF.js
+        const loadingTask = pdfjsLib.getDocument({ data: uint8Array });
+        const doc = await loadingTask.promise;
+        
         if (cancelled) { doc.destroy(); return; }
         setPdfDoc(doc);
-      })
-      .catch((err) => {
+      } catch (err) {
         if (cancelled) return;
         console.error('PDF load error:', err);
-        setPdfLoading(false);
-        setShareError('Could not load the shared file.');
-      });
+        setPdfLoading(false); 
+        setShareError(`Failed to load PDF: ${err.message || 'Unknown error'}`);
+      }
+    };
+
+    loadPdf();
 
     return () => {
       cancelled = true;
-      try { task.destroy(); } catch (e) {}
     };
   }, [sharedDoc?.url]);
 
   const stagePixelWidth = stage.fit ? stage.w : 0;
 
+  // ============================================
+  // PDF: render current page
+  // ============================================
   useEffect(() => {
     if (!pdfDoc || !sharedDoc) return undefined;
     let cancelled = false;
 
-    (async () => {
-      // CRITICAL FIX: Ensure the stage width is calculated before rendering
-      if (!stagePixelWidth || !pdfCanvasRef.current) return;
-
-      const page = await pdfDoc.getPage(Math.min(Math.max(currentPage, 1), pdfDoc.numPages));
-      if (cancelled) return;
-
-      const base = page.getViewport({ scale: 1 });
-      setPageAspect(base.width / base.height);
-
-      const dpr = window.devicePixelRatio || 1;
-      const viewport = page.getViewport({ scale: (stagePixelWidth / base.width) * dpr });
-      const canvas = pdfCanvasRef.current;
-      
-      // Explicitly set the canvas backing store size
-      canvas.width = Math.floor(viewport.width);
-      canvas.height = Math.floor(viewport.height);
-
-      if (renderTaskRef.current) { try { renderTaskRef.current.cancel(); } catch (e) {} }
-      const renderTask = page.render({ canvasContext: canvas.getContext('2d'), viewport });
-      renderTaskRef.current = renderTask;
-      
+    const renderPage = async () => {
       try {
+        // Wait for the container to have a size (prevents blank/loading loop)
+        let attempts = 0;
+        while ((!stagePixelWidth || !pdfCanvasRef.current) && attempts < 10) {
+          await new Promise(r => setTimeout(r, 100));
+          attempts++;
+        }
+        
+        if (cancelled) return;
+        if (!stagePixelWidth || !pdfCanvasRef.current) {
+          setPdfLoading(false);
+          return;
+        }
+
+        const page = await pdfDoc.getPage(Math.min(Math.max(currentPage, 1), pdfDoc.numPages));
+        if (cancelled) return;
+
+        const base = page.getViewport({ scale: 1 });
+        setPageAspect(base.width / base.height);
+
+        const dpr = window.devicePixelRatio || 1;
+        const viewport = page.getViewport({ scale: (stagePixelWidth / base.width) * dpr });
+        const canvas = pdfCanvasRef.current;
+        
+        canvas.width = Math.floor(viewport.width);
+        canvas.height = Math.floor(viewport.height);
+
+        if (renderTaskRef.current) { 
+          try { renderTaskRef.current.cancel(); } catch (e) {} 
+        }
+        
+        const renderTask = page.render({ canvasContext: canvas.getContext('2d'), viewport });
+        renderTaskRef.current = renderTask;
+        
         await renderTask.promise;
+        
+        if (!cancelled) setPdfLoading(false);
       } catch (err) {
-        if (err?.name !== 'RenderingCancelledException') console.error('PDF render error:', err);
+        if (err?.name !== 'RenderingCancelledException') {
+          console.error('PDF render error:', err);
+          if (!cancelled) setPdfLoading(false);
+        }
       }
-      
-      if (!cancelled) setPdfLoading(false);
-    })();
+    };
+
+    renderPage();
 
     return () => { cancelled = true; };
   }, [pdfDoc, currentPage, stagePixelWidth, sharedDoc]);

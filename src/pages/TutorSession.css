@@ -1198,3 +1198,77 @@ button svg { pointer-events: none; }
   .waiting-session-info { gap: 8px; }
   .waiting-topic { display: none; }
 }
+
+/* ============================================
+   REALTIME WHITEBOARD EXTRAS
+   (laser pointer, on-board text, permissions, wider toolbar)
+   ============================================ */
+
+/* more tools now: let the header and toolbar wrap instead of overflowing */
+.whiteboard-header { flex-wrap: wrap; gap: 8px; }
+.whiteboard-tools { flex-wrap: wrap; }
+
+/* the stage holds the canvases, the laser dots and the text box */
+.slide-stage { position: relative; }
+
+/* laser pointer: follows the pointer, never blocks drawing */
+.laser-dot {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 5;
+  transition: left 60ms linear, top 60ms linear;
+}
+
+.laser-name {
+  position: absolute;
+  left: 16px;
+  top: -6px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #fff;
+  padding: 1px 6px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+
+/* text typed straight onto the board */
+.board-text-input {
+  position: absolute;
+  z-index: 6;
+  min-width: 120px;
+  max-width: 60%;
+  padding: 0 2px;
+  margin: 0;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px dashed #4f46e5;
+  border-radius: 4px;
+  outline: none;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+/* tutor's per-student "can draw" switch in the participants list */
+.perm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.perm-btn.on {
+  background: rgba(52, 211, 153, 0.15);
+  border-color: rgba(52, 211, 153, 0.4);
+}
+
+.participant-item .color-dot { flex-shrink: 0; }

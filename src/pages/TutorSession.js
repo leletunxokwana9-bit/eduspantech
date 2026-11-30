@@ -17,79 +17,54 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs
 
 const SLIDES_BUCKET = 'session-slides';
 const MAX_PDF_MB = 25;
+const PDF_RENDER_WIDTH = 1600; // px the page is drawn at; CSS scales it to the stage
+
+// One shared AudioContext. Creating a new one for every beep (the old way)
+// leaks contexts; browsers cap how many can exist and every sound then fails
+// silently. The waiting-room beep alone made two per beep, every 3 seconds.
+let sharedAudioCtx = null;
+const getAudioCtx = () => {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') sharedAudioCtx = new Ctx();
+    if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume();
+    return sharedAudioCtx;
+  } catch (e) { return null; }
+};
+
+// Browsers only allow audio after a user gesture: unlock on the first one.
+['pointerdown', 'keydown', 'touchstart'].forEach((evt) =>
+  window.addEventListener(evt, () => { getAudioCtx(); }, { once: true, passive: true })
+);
+
+// Short sine tone with a soft fade. `delay` is in seconds.
+const playTone = ({ freq, volume, duration, delay = 0, attack = 0.01 }) => {
+  try {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    const t0 = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, t0);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.linearRampToValueAtTime(volume, t0 + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+    osc.start(t0);
+    osc.stop(t0 + duration + 0.02);
+  } catch (e) {}
+};
 
 const SoundGenerator = {
-  generateTypingSound: () => {
-    try {
-      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
-      o.connect(g); g.connect(audioCtx.destination);
-      o.frequency.value = 800; o.type = 'sine';
-      g.gain.setValueAtTime(0.08, audioCtx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.04);
-      o.start(audioCtx.currentTime); o.stop(audioCtx.currentTime + 0.04);
-    } catch (e) {}
-  },
-  generateMessageSound: () => {
-    try {
-      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
-      o.connect(g); g.connect(audioCtx.destination);
-      o.frequency.value = 523; o.type = 'sine';
-      g.gain.setValueAtTime(0.12, audioCtx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
-      o.start(audioCtx.currentTime); o.stop(audioCtx.currentTime + 0.12);
-    } catch (e) {}
-  },
-  generateRaiseHandSound: () => {
-    try {
-      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
-      o.connect(g); g.connect(audioCtx.destination);
-      o.frequency.value = 880; o.type = 'sine';
-      g.gain.setValueAtTime(0.15, audioCtx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.3);
-      o.start(audioCtx.currentTime); o.stop(audioCtx.currentTime + 0.3);
-    } catch (e) {}
-  },
+  generateTypingSound: () => playTone({ freq: 800, volume: 0.08, duration: 0.04 }),
+  generateMessageSound: () => playTone({ freq: 523, volume: 0.12, duration: 0.15 }),
+  generateRaiseHandSound: () => playTone({ freq: 880, volume: 0.15, duration: 0.3 }),
   playWaitingBeep: () => {
-    try {
-      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-
-      const osc1 = audioCtx.createOscillator();
-      const gain1 = audioCtx.createGain();
-      osc1.connect(gain1); gain1.connect(audioCtx.destination);
-      osc1.type = 'sine';
-      osc1.frequency.setValueAtTime(587.33, audioCtx.currentTime); // D5
-      gain1.gain.setValueAtTime(0, audioCtx.currentTime);
-      gain1.gain.linearRampToValueAtTime(0.05, audioCtx.currentTime + 0.06);
-      gain1.gain.setValueAtTime(0.05, audioCtx.currentTime + 0.16);
-      gain1.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.26);
-      osc1.start(audioCtx.currentTime);
-      osc1.stop(audioCtx.currentTime + 0.26);
-
-      setTimeout(() => {
-        try {
-          const ctx2 = new (window.AudioContext || window.webkitAudioContext)();
-          if (ctx2.state === 'suspended') ctx2.resume();
-          const osc2 = ctx2.createOscillator();
-          const gain2 = ctx2.createGain();
-          osc2.connect(gain2); gain2.connect(ctx2.destination);
-          osc2.type = 'sine';
-          osc2.frequency.setValueAtTime(783.99, ctx2.currentTime); // G5
-          gain2.gain.setValueAtTime(0, ctx2.currentTime);
-          gain2.gain.linearRampToValueAtTime(0.035, ctx2.currentTime + 0.05);
-          gain2.gain.setValueAtTime(0.035, ctx2.currentTime + 0.12);
-          gain2.gain.linearRampToValueAtTime(0, ctx2.currentTime + 0.2);
-          osc2.start(ctx2.currentTime);
-          osc2.stop(ctx2.currentTime + 0.2);
-        } catch (e) {}
-      }, 180);
-    } catch (e) {}
+    playTone({ freq: 587.33, volume: 0.05, duration: 0.26, attack: 0.06 }); // D5
+    playTone({ freq: 783.99, volume: 0.035, duration: 0.2, delay: 0.18, attack: 0.05 }); // G5
   }
 };
 
@@ -634,14 +609,12 @@ const TutorSession = () => {
     };
   }, [sharedDoc?.url]);
 
-  const stagePixelWidth = stage.fit ? stage.w : 0;
 
   // ============================================
   // PDF: render current page
   // ============================================
   useEffect(() => {
-    // Not ready yet. This effect re-runs when pdfDoc or stagePixelWidth change.
-    if (!pdfDoc || !stagePixelWidth || !pdfCanvasRef.current) return undefined;
+    if (!pdfDoc || !pdfCanvasRef.current) return undefined;
 
     let cancelled = false;
 
@@ -654,15 +627,12 @@ const TutorSession = () => {
         const base = page.getViewport({ scale: 1 });
         setPageAspect(base.width / base.height);
 
-        const dpr = window.devicePixelRatio || 1;
-        const viewport = page.getViewport({
-          scale: (stagePixelWidth / base.width) * dpr
-        });
+        // Draw at a FIXED resolution. The canvas is stretched to the stage by
+        // CSS, so resizing the window or sidebar never triggers a re-render
+        // (re-renders racing each other is what left the slide blank on PC).
+        const viewport = page.getViewport({ scale: PDF_RENDER_WIDTH / base.width });
 
         // Cancel the previous render AND wait until it has really stopped.
-        // pdf.js refuses to start a new render on a canvas that is still busy
-        // ("Cannot use the same canvas during multiple render() operations"),
-        // which left the slide blank whenever the stage was resized mid-render.
         const prev = renderTaskRef.current;
         if (prev) {
           try { prev.cancel(); } catch (e) {}
@@ -699,7 +669,7 @@ const TutorSession = () => {
     renderPage();
 
     return () => { cancelled = true; };
-  }, [pdfDoc, currentPage, stagePixelWidth]);
+  }, [pdfDoc, currentPage]);
 
   // ============================================
   // DRAWING (tutor only, pointer events = mouse + touch + stylus)

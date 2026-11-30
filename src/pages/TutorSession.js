@@ -2,10 +2,32 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useNavigate, useLocation, useParams } from 'react-router-dom';
 import * as pdfjsLib from 'pdfjs-dist';
+import {
+  Radio, BookOpen, Bell, BellOff, Hourglass, Headphones, Wifi, MessageCircle,
+  Users, Timer, Pencil, MessageSquare, Hand, TriangleAlert, Settings, ArrowLeft,
+  Volume2, VolumeX, Highlighter, Eraser, Undo2, Redo2, Trash2, Maximize2,
+  Minimize2, Paperclip, FileText, ChevronLeft, ChevronRight, X, Smile, Send,
+  GraduationCap, Presentation, LogOut, UserPlus, UserMinus, Loader2, MicOff
+} from 'lucide-react';
 import useWebRTC from '../hooks/useWebRTC';
 import { supabase } from '../services/supabaseClient';
 import './TutorSession.css';
 import './TutorSessionSlides.css';
+
+// ============================================
+// ICON COLOURS (change these to restyle every icon at once)
+// ============================================
+const IC = {
+  red: '#f87171',
+  amber: '#fbbf24',
+  green: '#34d399',
+  blue: '#60a5fa',
+  violet: '#a78bfa',
+  pink: '#f472b6',
+  cyan: '#22d3ee',
+  slate: '#94a3b8',
+  white: '#ffffff'
+};
 
 // ============================================
 // SLIDE SHARING CONFIG
@@ -68,10 +90,11 @@ const SoundGenerator = {
   }
 };
 
+// Chat emoji picker contents stay as real emojis: they are message content.
 const EMOJIS = ['😀','😁','😂','🤣','😃','😄','😅','😆','😉','😊','😋','😎','😍','🥰','😘','😗','😙','😚','🙂','🤗','🤩','🤔','🤨','😐','😑','😶','🙄','😏','😣','😥','😮','🤐','😯','😪','😫','😴','😌','😛','😜','😝','🤤','😒','😓','😔','😕','🙃','🤑','😲','☹️','🙁','😖','😞','😟','😤','😢','😭','😦','😧','😨','😩','🤯','😬','😰','😱','🥵','🥶','😳','🤪','😵','😡','😠','🤬','👍','👎','👊','✊','🤛','🤜','👏','🙌','👐','🤲','🤝','🙏','✌️','🤟','🤘','👌','🤌','🤞','🖕','🖐️','✋','👋','🤙','💪','🦾','🖖','👆','👇','👉','👈','🙋','🙇','💁','🙅','🙆','🙎','🙍','❤️','🧡','💛','💚','💙','💜','🖤','🤍','🤎','💔','❤️‍🔥','❤️‍🩹','💕','💞','💓','💗','💖','💘','💝','💟','📚','📖','📕','📗','📘','📙','📓','📒','📃','📜','📄','📰','📑','🔖','🏷️','💰','💵','💴','💶','💷','🪙','💳','🧾','💎','⚖️','🪝','🔧','🔩','⚙️','🗜️','⚗️','🧪','🧫','🧬','🔬','🔭','📡','💉','🩸','💊','🩹','🩺','🧴','🧵','🧶','🪡','🧥','🥼','🦺','👔','👕','👖','🧣','🧤','🧦','👗','👘','🥻','🩱','🩲','🩳','👙','👚','👛','👜','👝','🎒','👞','👟','🥾','🥿','👠','👡','🩰','👢','👑','👒','🎩','🎓','🧢','⛑️','📿','💄','💍'];
 
 // ============================================
-// ✅ PROFESSIONAL WAITING ROOM (Zoom/Meet style)
+// PROFESSIONAL WAITING ROOM (Zoom/Meet style)
 // ============================================
 const WaitingForTutor = ({ onLeave, tutorName, sessionTopic }) => {
   const [dotCount, setDotCount] = useState(1);
@@ -134,7 +157,10 @@ const WaitingForTutor = ({ onLeave, tutorName, sessionTopic }) => {
               Live Session
             </span>
             {sessionTopic && (
-              <span className="waiting-topic">📖 {sessionTopic}</span>
+              <span className="waiting-topic">
+                <BookOpen size={14} color={IC.cyan} className="ic-inline" />
+                {sessionTopic}
+              </span>
             )}
           </div>
           <button
@@ -142,7 +168,7 @@ const WaitingForTutor = ({ onLeave, tutorName, sessionTopic }) => {
             onClick={() => setIsMuted(!isMuted)}
             title={isMuted ? 'Unmute waiting sound' : 'Mute waiting sound'}
           >
-            {isMuted ? '🔇' : '🔔'}
+            {isMuted ? <BellOff size={18} color={IC.red} /> : <Bell size={18} color={IC.amber} />}
           </button>
         </div>
 
@@ -152,7 +178,7 @@ const WaitingForTutor = ({ onLeave, tutorName, sessionTopic }) => {
             <div className="waiting-ring ring-2"></div>
             <div className="waiting-ring ring-3"></div>
             <div className="waiting-avatar">
-              <span className="waiting-avatar-emoji">⏳</span>
+              <Hourglass className="waiting-avatar-emoji" size={44} color={IC.white} />
             </div>
             <div className="waiting-pulse-dot"></div>
           </div>
@@ -182,15 +208,15 @@ const WaitingForTutor = ({ onLeave, tutorName, sessionTopic }) => {
 
           <div className="waiting-tips">
             <div className="waiting-tip">
-              <span className="tip-icon">🎧</span>
+              <Headphones size={16} color={IC.cyan} className="tip-icon" />
               <span>Check your audio is on</span>
             </div>
             <div className="waiting-tip">
-              <span className="tip-icon">📶</span>
+              <Wifi size={16} color={IC.green} className="tip-icon" />
               <span>Keep this tab open</span>
             </div>
             <div className="waiting-tip">
-              <span className="tip-icon">💬</span>
+              <MessageCircle size={16} color={IC.violet} className="tip-icon" />
               <span>Chat will be available once they join</span>
             </div>
           </div>
@@ -654,7 +680,7 @@ const TutorSession = () => {
         renderTaskRef.current = renderTask;
 
         await renderTask.promise;
-        console.log('📄 PDF page rendered', { pageNum, w: canvas.width, h: canvas.height });
+        console.log('PDF page rendered', { pageNum, w: canvas.width, h: canvas.height });
         if (!cancelled) setPdfLoading(false);
       } catch (err) {
         if (err?.name === 'RenderingCancelledException') return;
@@ -889,7 +915,7 @@ const TutorSession = () => {
     currentPageRef.current = 1;
   }, [userRole, setStrokes, clearWhiteboardRemote]);
 
-  // ← / → change slides (tutor, when not typing in chat)
+  // Left / Right arrows change slides (tutor, when not typing in chat)
   useEffect(() => {
     if (userRole !== 'tutor' || !sharedDoc) return undefined;
     const onKey = (e) => {
@@ -1157,9 +1183,9 @@ const TutorSession = () => {
         const API_URL = process.env.REACT_APP_API_URL || 'https://eduspantech-backend.onrender.com/api';
         await fetch(`${API_URL}/sessions/end`, {
           method: 'POST',
-          headers: { 
-            'Authorization': `Bearer ${token}`, 
-            'Content-Type': 'application/json' 
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
           },
           body: JSON.stringify({ sessionId, duration })
         });
@@ -1176,7 +1202,14 @@ const TutorSession = () => {
   const handleLeaveWaitingRoom = () => { leaveWebRTCSession(); navigate('/my-sessions'); };
 
   if (!roleLoaded) return <div className="session-loading"><div className="loading-spinner"></div><p>Loading session...</p></div>;
-  if (!tutor) return <div className="session-loading"><h2>⏳ Loading session...</h2><button onClick={() => navigate('/tutors')}>Back to Tutors</button></div>;
+  if (!tutor) {
+    return (
+      <div className="session-loading">
+        <h2><Hourglass size={22} color={IC.amber} className="ic-inline" /> Loading session...</h2>
+        <button onClick={() => navigate('/tutors')}>Back to Tutors</button>
+      </div>
+    );
+  }
   if (showWaitingScreen && userRole === 'student') {
     return (
       <WaitingForTutor
@@ -1196,46 +1229,67 @@ const TutorSession = () => {
 
       {activePopup && (
         <div className={`session-popup ${activePopup.type}`}>
+          {activePopup.type === 'join'
+            ? <UserPlus size={16} color={IC.green} className="ic-inline" />
+            : <UserMinus size={16} color={IC.red} className="ic-inline" />}
           {activePopup.name} {activePopup.type === 'join' ? 'joined the session' : 'left the session'}
         </div>
       )}
 
       {handRaiseNotification && (
         <div className="hand-raise-popup">
-          ✋ {handRaiseNotification}
+          <Hand size={18} className="ic-inline" /> {handRaiseNotification}
         </div>
       )}
 
       {audioBlocked && (
         <button type="button" className="enable-audio-banner" onClick={enableAudio}>
-          🔊 Tap here to turn on sound
+          <Volume2 size={16} className="ic-inline" /> Tap here to turn on sound
         </button>
       )}
 
       <header className="session-header">
         <div className="session-header-left">
-          <button className="btn-back" onClick={() => navigate('/tutors')}>← Back</button>
+          <button className="btn-back" onClick={() => navigate('/tutors')}>
+            <ArrowLeft size={16} className="ic-inline" /> Back
+          </button>
           <div className="session-info">
             <h2>Session with {tutor.name}</h2>
             <div className="session-meta">
-              <span className={`session-status ${isConnected ? 'connected' : 'disconnected'}`}>{isConnected ? '● Live' : '○ Connecting...'}</span>
-              <span className="session-timer">⏱ {formatTime(timeElapsed)}</span>
-              <span className="session-participants">👥 {participants.length}</span>
-              <span className="session-stats">✏️ {sessionStats.whiteboardActions} | 💬 {sessionStats.messagesSent}</span>
-              {isHandRaised && <span className="hand-raised-badge">🙋 Hand Raised</span>}
-              {webrtcError && <span className="error-badge">⚠️ {webrtcError}</span>}
+              <span className={`session-status ${isConnected ? 'connected' : 'disconnected'}`}>
+                {isConnected
+                  ? <><Radio size={14} color={IC.green} /> Live</>
+                  : <><Loader2 size={14} color={IC.amber} className="spin" /> Connecting...</>}
+              </span>
+              <span className="session-timer"><Timer size={14} color={IC.cyan} /> {formatTime(timeElapsed)}</span>
+              <span className="session-participants"><Users size={14} color={IC.blue} /> {participants.length}</span>
+              <span className="session-stats">
+                <Pencil size={14} color={IC.violet} /> {sessionStats.whiteboardActions}
+                <span style={{ opacity: 0.4 }}>|</span>
+                <MessageSquare size={14} color={IC.pink} /> {sessionStats.messagesSent}
+              </span>
+              {isHandRaised && <span className="hand-raised-badge"><Hand size={13} /> Hand Raised</span>}
+              {webrtcError && <span className="error-badge"><TriangleAlert size={14} color={IC.amber} /> {webrtcError}</span>}
             </div>
           </div>
         </div>
         <div className="session-header-right">
-          <span className="video-free-badge">🎧 Audio + Whiteboard</span>
+          <span className="video-free-badge"><Headphones size={14} color={IC.cyan} /> Audio + Whiteboard</span>
           <span className="connection-quality" style={{ color: connectionStatus === 'connected' ? '#27ae60' : connectionStatus === 'connecting' ? '#f59e0b' : '#ef4444' }}>
             <span className="quality-dot" style={{ background: connectionStatus === 'connected' ? '#27ae60' : connectionStatus === 'connecting' ? '#f59e0b' : '#ef4444' }}></span>
             {connectionStatus === 'connected' ? 'Connected' : connectionStatus === 'connecting' ? 'Connecting...' : 'Disconnected'}
           </span>
-          <button className="btn-settings" onClick={() => setShowSettings(true)} title="Settings">⚙️</button>
-          {isMobile && <button className="mobile-chat-toggle" onClick={() => setShowChat(!showChat)} aria-label="Toggle chat">💬 <span className="chat-badge">{messages.length}</span></button>}
-          <button className="btn-end" onClick={endSession} disabled={sessionEnded}>End Session</button>
+          <button className="btn-settings" onClick={() => setShowSettings(true)} title="Settings">
+            <Settings size={18} color={IC.slate} />
+          </button>
+          {isMobile && (
+            <button className="mobile-chat-toggle" onClick={() => setShowChat(!showChat)} aria-label="Toggle chat">
+              <MessageCircle size={18} color={IC.violet} /> <span className="chat-badge">{messages.length}</span>
+            </button>
+          )}
+          <button className="btn-end" onClick={endSession} disabled={sessionEnded}>
+            <LogOut size={14} className="ic-inline" /> End Session
+          </button>
         </div>
       </header>
 
@@ -1245,19 +1299,37 @@ const TutorSession = () => {
             <div className="tutor-avatar-small">{renderTutorAvatar(tutor)}<span className="tutor-status-dot-small"></span></div>
             <div className="tutor-card-info">
               <span className="tutor-card-name">{tutor.name}</span>
-              <span className="tutor-card-role">{isTutorUser ? '👨‍🏫 Tutor' : '👨‍🎓 Student'}</span>
+              <span className="tutor-card-role">
+                {isTutorUser
+                  ? <><Presentation size={11} color={IC.amber} className="ic-inline" />Tutor</>
+                  : <><GraduationCap size={11} color={IC.green} className="ic-inline" />Student</>}
+              </span>
             </div>
             <div className="tutor-card-controls">
-              <button className={`tutor-control-btn ${isMuted ? 'muted' : ''}`} onClick={() => { setIsMuted(!isMuted); toggleAudio(); }} title="Mute Audio">{isMuted ? '🔇' : '🔊'}</button>
-              {!isTutorUser && <button className={`tutor-control-btn ${isHandRaised ? 'raised' : ''}`} onClick={toggleRaiseHand} title="Raise Hand">{isHandRaised ? '🙋' : '🤚'}</button>}
+              <button className={`tutor-control-btn ${isMuted ? 'muted' : ''}`} onClick={() => { setIsMuted(!isMuted); toggleAudio(); }} title="Mute Audio">
+                {isMuted ? <VolumeX size={13} color={IC.red} /> : <Volume2 size={13} color={IC.green} />}
+              </button>
+              {!isTutorUser && (
+                <button className={`tutor-control-btn ${isHandRaised ? 'raised' : ''}`} onClick={toggleRaiseHand} title="Raise Hand">
+                  <Hand size={13} color={IC.amber} fill={isHandRaised ? IC.amber : 'none'} />
+                </button>
+              )}
             </div>
           </div>
 
-          {!isFullscreen && <div className="video-free-overlay"><span>🎧 Audio Only</span><span className="video-free-sub">Real-time Voice + Whiteboard</span></div>}
+          {!isFullscreen && (
+            <div className="video-free-overlay">
+              <span><Headphones size={14} color={IC.cyan} className="ic-inline" />Audio Only</span>
+              <span className="video-free-sub">Real-time Voice + Whiteboard</span>
+            </div>
+          )}
 
           <div className="whiteboard-area" style={{ height: '100%' }}>
             <div className="whiteboard-header">
-              <h4>✏️ Interactive Whiteboard {!isTutorUser && <span style={{ fontSize: '11px', color: '#ef4444' }}>(View Only)</span>}</h4>
+              <h4>
+                <Pencil size={15} color={IC.violet} className="ic-inline" /> Interactive Whiteboard{' '}
+                {!isTutorUser && <span style={{ fontSize: '11px', color: IC.red }}>(View Only)</span>}
+              </h4>
 
               {/* ===== Slide sharing controls ===== */}
               <div className="slide-share-bar">
@@ -1277,7 +1349,9 @@ const TutorSession = () => {
                       disabled={uploading}
                       title="Upload a PDF and share it with everyone in the session"
                     >
-                      {uploading ? 'Uploading…' : '📎 Upload and Share file'}
+                      {uploading
+                        ? <><Loader2 size={15} className="spin ic-inline" /> Uploading…</>
+                        : <><Paperclip size={15} className="ic-inline" /> Upload and Share file</>}
                     </button>
                   </>
                 )}
@@ -1285,7 +1359,7 @@ const TutorSession = () => {
                 {sharedDoc && (
                   <>
                     <span className="slide-chip" title={sharedDoc.name}>
-                      📄 {sharedDoc.name}
+                      <FileText size={14} color={IC.blue} className="ic-inline" /> {sharedDoc.name}
                     </span>
                     {isTutorUser && (
                       <button type="button" className="slide-btn" onClick={stopSharing}>
@@ -1299,23 +1373,29 @@ const TutorSession = () => {
               <div className="whiteboard-tools">
                 {isTutorUser ? (
                   <>
-                    <button className={`tool-btn ${currentTool === 'pen' ? 'active' : ''}`} onClick={() => setCurrentTool('pen')} title="Pen">✏️</button>
-                    <button className={`tool-btn ${currentTool === 'highlighter' ? 'active' : ''}`} onClick={() => setCurrentTool('highlighter')} title="Highlighter">🖍️</button>
-                    <button className={`tool-btn ${currentTool === 'eraser' ? 'active' : ''}`} onClick={() => setCurrentTool('eraser')} title="Eraser">🧹</button>
+                    <button className={`tool-btn ${currentTool === 'pen' ? 'active' : ''}`} onClick={() => setCurrentTool('pen')} title="Pen">
+                      <Pencil size={16} color={currentTool === 'pen' ? IC.white : IC.violet} />
+                    </button>
+                    <button className={`tool-btn ${currentTool === 'highlighter' ? 'active' : ''}`} onClick={() => setCurrentTool('highlighter')} title="Highlighter">
+                      <Highlighter size={16} color={currentTool === 'highlighter' ? IC.white : IC.amber} />
+                    </button>
+                    <button className={`tool-btn ${currentTool === 'eraser' ? 'active' : ''}`} onClick={() => setCurrentTool('eraser')} title="Eraser">
+                      <Eraser size={16} color={currentTool === 'eraser' ? IC.white : IC.pink} />
+                    </button>
                     <input type="color" value={selectedColor} onChange={(e) => setSelectedColor(e.target.value)} className="color-picker" title="Color" />
                     <select value={strokeWidth} onChange={(e) => setStrokeWidth(Number(e.target.value))} className="stroke-select">
                       <option value={2}>Thin</option><option value={4}>Medium</option><option value={6}>Thick</option>
                     </select>
-                    <button className="tool-btn" onClick={undo} title="Undo">↩️</button>
-                    <button className="tool-btn" onClick={redo} title="Redo">↪️</button>
-                    <button className="tool-btn clear" onClick={clearWhiteboard} title="Clear this page">🗑️</button>
+                    <button className="tool-btn" onClick={undo} title="Undo"><Undo2 size={16} color={IC.blue} /></button>
+                    <button className="tool-btn" onClick={redo} title="Redo"><Redo2 size={16} color={IC.cyan} /></button>
+                    <button className="tool-btn clear" onClick={clearWhiteboard} title="Clear this page"><Trash2 size={16} color={IC.red} /></button>
                     <button className="tool-btn" onClick={() => setIsFullscreen(!isFullscreen)} title="Toggle Fullscreen">
-                      {isFullscreen ? '🗗' : '⛶'}
+                      {isFullscreen ? <Minimize2 size={16} color={IC.green} /> : <Maximize2 size={16} color={IC.green} />}
                     </button>
                   </>
                 ) : (
                   <button className="tool-btn" onClick={() => setIsFullscreen(!isFullscreen)} title="Toggle Fullscreen">
-                    {isFullscreen ? '🗗' : '⛶'}
+                    {isFullscreen ? <Minimize2 size={16} color={IC.green} /> : <Maximize2 size={16} color={IC.green} />}
                   </button>
                 )}
               </div>
@@ -1349,9 +1429,9 @@ const TutorSession = () => {
                 <div className="slide-nav">
                   {isTutorUser ? (
                     <>
-                      <button type="button" className="slide-nav-btn" onClick={() => goToPage(currentPage - 1)} disabled={currentPage <= 1} aria-label="Previous slide">‹</button>
+                      <button type="button" className="slide-nav-btn" onClick={() => goToPage(currentPage - 1)} disabled={currentPage <= 1} aria-label="Previous slide"><ChevronLeft size={18} /></button>
                       <span className="slide-nav-count">{currentPage} / {sharedDoc.numPages}</span>
-                      <button type="button" className="slide-nav-btn" onClick={() => goToPage(currentPage + 1)} disabled={currentPage >= sharedDoc.numPages} aria-label="Next slide">›</button>
+                      <button type="button" className="slide-nav-btn" onClick={() => goToPage(currentPage + 1)} disabled={currentPage >= sharedDoc.numPages} aria-label="Next slide"><ChevronRight size={18} /></button>
                     </>
                   ) : (
                     <span className="slide-nav-count">Slide {currentPage} / {sharedDoc.numPages}</span>
@@ -1362,16 +1442,24 @@ const TutorSession = () => {
           </div>
 
           <div className="bottom-control-dock">
-            <button className={`dock-btn ${isMuted ? 'active' : ''}`} onClick={() => { setIsMuted(!isMuted); toggleAudio(); }} title="Toggle Audio">{isMuted ? '🔇' : '🔊'}</button>
-            {!isTutorUser && <button className={`dock-btn ${isHandRaised ? 'raised' : ''}`} onClick={toggleRaiseHand} title="Raise Hand">{isHandRaised ? '🙋' : '🤚'}</button>}
-            <button className="dock-btn leave-btn" onClick={endSession} disabled={sessionEnded} title="Leave Session">Leave</button>
+            <button className={`dock-btn ${isMuted ? 'active' : ''}`} onClick={() => { setIsMuted(!isMuted); toggleAudio(); }} title="Toggle Audio">
+              {isMuted ? <VolumeX size={17} color={IC.red} /> : <Volume2 size={17} color={IC.green} />}
+            </button>
+            {!isTutorUser && (
+              <button className={`dock-btn ${isHandRaised ? 'raised' : ''}`} onClick={toggleRaiseHand} title="Raise Hand">
+                <Hand size={17} color={IC.amber} fill={isHandRaised ? IC.amber : 'none'} />
+              </button>
+            )}
+            <button className="dock-btn leave-btn" onClick={endSession} disabled={sessionEnded} title="Leave Session">
+              <LogOut size={17} color={IC.red} />
+            </button>
           </div>
         </div>
 
         {!isFullscreen && (
           <div className={`session-sidebar ${isMobile ? 'mobile-sidebar' : ''} ${showChat ? 'mobile-open' : ''}`}>
             <div className="participants-list">
-              <h4>👥 Participants</h4>
+              <h4><Users size={15} color={IC.blue} className="ic-inline" /> Participants</h4>
               {participants.length === 0 ? (
                 <div className="participant-item">
                   <span className="status-dot online"></span>
@@ -1384,7 +1472,7 @@ const TutorSession = () => {
                     <span className="status-dot online"></span>
                     <span>{p.name || (p.userId ? p.userId.slice(0, 8) : 'User')}</span>
                     <span className="role-badge">{p.role === 'tutor' ? 'Tutor' : 'Student'}</span>
-                    {!p.audioEnabled && <span>🔇</span>}
+                    {!p.audioEnabled && <MicOff size={14} color={IC.red} />}
                   </div>
                 ))
               )}
@@ -1392,9 +1480,9 @@ const TutorSession = () => {
 
             <div className="chat-container">
               <div className="chat-header">
-                <h4>💬 Live Chat</h4>
+                <h4><MessageCircle size={15} color={IC.violet} className="ic-inline" /> Live Chat</h4>
                 <span className="chat-count">{messages.length} messages</span>
-                {isMobile && <button className="close-chat-btn" onClick={() => setShowChat(false)}>✕</button>}
+                {isMobile && <button className="close-chat-btn" onClick={() => setShowChat(false)}><X size={18} /></button>}
               </div>
 
               <div className="chat-messages">
@@ -1412,7 +1500,7 @@ const TutorSession = () => {
                   if (msg.type === 'raise_hand') {
                     return (
                       <div key={msg.id} className="system-message hand-raise-msg">
-                        ✋ {msg.message}
+                        <Hand size={13} color={IC.amber} className="ic-inline" /> {msg.message}
                       </div>
                     );
                   }
@@ -1447,7 +1535,9 @@ const TutorSession = () => {
               </div>
 
               <form onSubmit={sendMessage} className="chat-input-area">
-                <button type="button" className="emoji-btn" onClick={() => setShowEmojiPicker(!showEmojiPicker)}>😊</button>
+                <button type="button" className="emoji-btn" onClick={() => setShowEmojiPicker(!showEmojiPicker)}>
+                  <Smile size={20} color={IC.amber} />
+                </button>
                 {showEmojiPicker && (
                   <div className="emoji-picker" ref={emojiPickerRef}>
                     <div className="emoji-grid">
@@ -1466,7 +1556,9 @@ const TutorSession = () => {
                   placeholder="Type your message..."
                   className="chat-input"
                 />
-                <button type="submit" className="send-btn" disabled={!newMessage.trim()}>Send</button>
+                <button type="submit" className="send-btn" disabled={!newMessage.trim()}>
+                  <Send size={15} className="ic-inline" /> Send
+                </button>
               </form>
             </div>
           </div>

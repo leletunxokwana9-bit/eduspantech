@@ -10,7 +10,7 @@ import './TutorSessionSlides.css';
 // ============================================
 // SLIDE SHARING CONFIG
 // ============================================
-// CRITICAL FIX: Use CDN for the worker to avoid Webpack bundling issues and "fake worker" warnings
+// Use CDN to avoid Webpack "fake worker" issues
 pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
 
 const SLIDES_BUCKET = 'session-slides';
@@ -573,7 +573,7 @@ const TutorSession = () => {
   }, [sharedDoc, pageAspect, wrapSize]);
 
   // ============================================
-  // PDF: load document via Uint8Array (Bypasses CORS/Fetch blob issues)
+  // PDF: load document via Uint8Array
   // ============================================
   useEffect(() => {
     if (!sharedDoc?.url) {
@@ -589,17 +589,14 @@ const TutorSession = () => {
 
     const loadPdf = async () => {
       try {
-        // 1. Fetch the file as a blob
         const response = await fetch(sharedDoc.url);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         
-        // 2. Convert to arrayBuffer, then to Uint8Array
         const arrayBuffer = await response.arrayBuffer();
         const uint8Array = new Uint8Array(arrayBuffer);
         
         if (cancelled) return;
 
-        // 3. Pass the Uint8Array directly to PDF.js
         const loadingTask = pdfjsLib.getDocument({ data: uint8Array });
         const doc = await loadingTask.promise;
         
@@ -631,7 +628,6 @@ const TutorSession = () => {
 
     const renderPage = async () => {
       try {
-        // Wait for the container to have a size (prevents blank/loading loop)
         let attempts = 0;
         while ((!stagePixelWidth || !pdfCanvasRef.current) && attempts < 10) {
           await new Promise(r => setTimeout(r, 100));

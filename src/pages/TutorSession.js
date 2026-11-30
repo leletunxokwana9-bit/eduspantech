@@ -7,7 +7,8 @@ import {
   Users, Timer, Pencil, MessageSquare, Hand, TriangleAlert, Settings, ArrowLeft,
   Volume2, VolumeX, Highlighter, Eraser, Undo2, Redo2, Trash2, Maximize2,
   Minimize2, Paperclip, FileText, ChevronLeft, ChevronRight, X, Smile, Send,
-  GraduationCap, Presentation, LogOut, UserPlus, UserMinus, Loader2, MicOff
+  GraduationCap, Presentation, LogOut, UserPlus, UserMinus, Loader2, MicOff,
+  Minus, ArrowUpRight, Square, Circle, Type, Crosshair, Download, Eye
 } from 'lucide-react';
 import useWebRTC from '../hooks/useWebRTC';
 import { supabase } from '../services/supabaseClient';
@@ -239,6 +240,7 @@ const WaitingForTutor = ({ onLeave, tutorName, sessionTopic }) => {
 // DRAWING HELPERS
 // ============================================
 const STROKE_BASE_WIDTH = 900;
+const SHAPE_TOOLS = ['line', 'arrow', 'rect', 'ellipse'];
 
 const paintStroke = (ctx, stroke, cw, ch) => {
   if (!stroke || !stroke.points || stroke.points.length === 0) return;
@@ -262,17 +264,100 @@ const paintStroke = (ctx, stroke, cw, ch) => {
   ctx.lineJoin = 'round';
 
   const pts = stroke.points;
-  if (pts.length === 1) {
+  const p0 = pts[0];
+  const p1 = pts[pts.length - 1];
+
+  if (tool === 'text') {
+    const size = (12 + (stroke.width || 3) * 4) * scale;
+    ctx.font = `600 ${size}px system-ui, -apple-system, 'Segoe UI', sans-serif`;
+    ctx.textBaseline = 'top';
+    ctx.fillText(stroke.text || '', p0.x * cw, p0.y * ch);
+  } else if (tool === 'line' || tool === 'arrow') {
+    const x0 = p0.x * cw, y0 = p0.y * ch, x1 = p1.x * cw, y1 = p1.y * ch;
     ctx.beginPath();
-    ctx.arc(pts[0].x * cw, pts[0].y * ch, lineWidth / 2, 0, Math.PI * 2);
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    if (tool === 'arrow' && (x0 !== x1 || y0 !== y1)) {
+      const angle = Math.atan2(y1 - y0, x1 - x0);
+      const head = Math.max(10 * scale, lineWidth * 3.5);
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x1 - head * Math.cos(angle - Math.PI / 6), y1 - head * Math.sin(angle - Math.PI / 6));
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x1 - head * Math.cos(angle + Math.PI / 6), y1 - head * Math.sin(angle + Math.PI / 6));
+      ctx.stroke();
+    }
+  } else if (tool === 'rect') {
+    const x = Math.min(p0.x, p1.x) * cw;
+    const y = Math.min(p0.y, p1.y) * ch;
+    ctx.strokeRect(x, y, Math.abs(p1.x - p0.x) * cw, Math.abs(p1.y - p0.y) * ch);
+  } else if (tool === 'ellipse') {
+    const cx = ((p0.x + p1.x) / 2) * cw;
+    const cy = ((p0.y + p1.y) / 2) * ch;
+    const rx = Math.abs(p1.x - p0.x) * cw / 2;
+    const ry = Math.abs(p1.y - p0.y) * ch / 2;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, Math.max(rx, 0.5), Math.max(ry, 0.5), 0, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (pts.length === 1) {
+    ctx.beginPath();
+    ctx.arc(p0.x * cw, p0.y * ch, lineWidth / 2, 0, Math.PI * 2);
     ctx.fill();
   } else {
     ctx.beginPath();
-    ctx.moveTo(pts[0].x * cw, pts[0].y * ch);
+    ctx.moveTo(p0.x * cw, p0.y * ch);
     for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x * cw, pts[i].y * ch);
     ctx.stroke();
   }
   ctx.restore();
+};
+
+// Board backgrounds (plain / graph paper / lined paper).
+// Spacing is relative to the board width so every screen shows the same grid.
+const bgCss = (bg, w) => {
+  const width = w || 900;
+  if (bg === 'grid') {
+    const cell = Math.max(12, Math.round(width / 30));
+    return {
+      backgroundImage: 'linear-gradient(#e5e9f2 1px, transparent 1px), linear-gradient(90deg, #e5e9f2 1px, transparent 1px)',
+      backgroundSize: `${cell}px ${cell}px`
+    };
+  }
+  if (bg === 'lined') {
+    const gap = Math.max(18, Math.round(width / 18));
+    return {
+      backgroundImage: 'linear-gradient(#cbd5e1 1px, transparent 1px)',
+      backgroundSize: `100% ${gap}px`
+    };
+  }
+  return {};
+};
+
+const drawBackground = (ctx, W, H, bg) => {
+  if (bg === 'grid') {
+    const cell = W / 30;
+    ctx.strokeStyle = '#e5e9f2';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = cell; x < W; x += cell) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+    for (let y = cell; y < H; y += cell) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+    ctx.stroke();
+  } else if (bg === 'lined') {
+    const gap = W / 18;
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let y = gap; y < H; y += gap) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+    ctx.stroke();
+  }
+};
+
+// Strokes written by people other than the tutor live in a store keyed by page.
+const upsertStroke = (store, page, stroke) => {
+  const list = store[page] || (store[page] = []);
+  const i = list.findIndex((s) => s.id === stroke.id);
+  if (i >= 0) list[i] = stroke; else list.push(stroke);
 };
 
 const TutorSession = () => {
@@ -448,6 +533,12 @@ const TutorSession = () => {
   const [selectedColor, setSelectedColor] = useState('#1a1a2e');
   const [strokeWidth, setStrokeWidth] = useState(3);
 
+  // realtime collaboration state
+  const [allowedIds, setAllowedIds] = useState([]);        // students the tutor let draw
+  const [boardBg, setBoardBg] = useState('plain');         // plain | grid | lined
+  const [lasers, setLasers] = useState({});                // userId -> { x, y, color, name }
+  const [textDraft, setTextDraftState] = useState(null);   // { p, value, t0 }
+
   // ============================================
   // SLIDE SHARING STATE
   // ============================================
@@ -491,26 +582,54 @@ const TutorSession = () => {
   const typingTimeoutRef = useRef(null);
   const channelRef = useRef(null);
   const containerRef = useRef(null);
+  const textInputRef = useRef(null);
 
   // drawing state lives in refs (fast, no stale closures)
-  const drawingDataRef = useRef([]);            // strokes of the page being shown
+  const drawingDataRef = useRef([]);            // tutor strokes of the page being shown
   const pageStrokesRef = useRef({});            // tutor: strokes saved per page
+  const peerInkRef = useRef({});                // page -> strokes written by students
+  const peerRedoRef = useRef([]);               // student: own undone strokes
   const redoRef = useRef([]);
   const isDrawingRef = useRef(false);
+  const activeStrokeRef = useRef(null);
+  const pendingPtsRef = useRef([]);
   const lastBroadcastRef = useRef(0);
+  const lastInkFlushRef = useRef(0);
+  const lastLaserRef = useRef(0);
+  const laserTimersRef = useRef({});
   const sharedDocRef = useRef(null);
   const currentPageRef = useRef(1);
   const broadcastWBRef = useRef(broadcastWhiteboardUpdate);
+  const allowedRef = useRef([]);
+  const boardBgRef = useRef('plain');
+  const textDraftRef = useRef(null);
 
   useEffect(() => { sharedDocRef.current = sharedDoc; }, [sharedDoc]);
   useEffect(() => { currentPageRef.current = currentPage; }, [currentPage]);
   useEffect(() => { broadcastWBRef.current = broadcastWhiteboardUpdate; });
+
+  const setTextDraft = (v) => { textDraftRef.current = v; setTextDraftState(v); };
 
   const getSenderColor = (name) => {
     const colors = ['#ef4444', '#10b981', '#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899'];
     const hash = (name || '').split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
     return colors[Math.abs(hash) % colors.length];
   };
+
+  // every student writes in their own colour so the tutor can see who wrote what
+  const getAuthorColor = (id) => getSenderColor(String(id || ''));
+  const myInkColor = useMemo(() => getAuthorColor(userId || userName), [userId, userName]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const isTutor = userRole === 'tutor';
+  const canDraw = isTutor || (userId != null && allowedIds.includes(userId));
+
+  const newId = () => `${userId || 'u'}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+
+  const sendChannel = useCallback((event, payload) => {
+    const ch = channelRef.current;
+    if (!ch) return;
+    try { ch.send({ type: 'broadcast', event, payload }); } catch (e) {}
+  }, []);
 
   // ============================================
   // CANVAS: paint + size
@@ -525,6 +644,8 @@ const TutorSession = () => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cw, ch);
     drawingDataRef.current.forEach(stroke => paintStroke(ctx, stroke, cw, ch));
+    const peers = peerInkRef.current[currentPageRef.current] || [];
+    peers.forEach(stroke => paintStroke(ctx, stroke, cw, ch));
   }, []);
 
   const setStrokes = useCallback((next) => {
@@ -532,18 +653,21 @@ const TutorSession = () => {
     redraw();
   }, [redraw]);
 
+  // repaint whenever the page changes (student ink is stored per page)
+  useEffect(() => { redraw(); }, [currentPage, redraw]);
+
   // keep the drawing canvas sharp and in step with the stage size
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
-    const stage = canvas.parentElement;
+    const stageEl = canvas.parentElement;
 
     // The drawing layer must be see-through or it hides the PDF underneath.
     // An inline !important wins over any global "canvas { background }" rule.
     canvas.style.setProperty('background', 'transparent', 'important');
 
     const apply = () => {
-      const r = stage.getBoundingClientRect();
+      const r = stageEl.getBoundingClientRect();
       if (!r.width || !r.height) return;
       const dpr = window.devicePixelRatio || 1;
       canvas.width = Math.round(r.width * dpr);
@@ -554,7 +678,7 @@ const TutorSession = () => {
 
     apply();
     const ro = new ResizeObserver(apply);
-    ro.observe(stage);
+    ro.observe(stageEl);
     return () => ro.disconnect();
   }, [sessionReady, redraw]);
 
@@ -580,6 +704,8 @@ const TutorSession = () => {
     const w = Math.floor(Math.min(availW, availH * pageAspect));
     return { fit: true, w, h: Math.floor(w / pageAspect) };
   }, [sharedDoc, pageAspect, wrapSize]);
+
+  const stagePxW = stage.fit ? stage.w : (wrapSize.w || 900);
 
   // ============================================
   // PDF: load document via Uint8Array
@@ -698,7 +824,11 @@ const TutorSession = () => {
   }, [pdfDoc, currentPage]);
 
   // ============================================
-  // DRAWING (tutor only, pointer events = mouse + touch + stylus)
+  // DRAWING (tutor + students the tutor allowed)
+  // Pointer events = mouse + touch + stylus.
+  // Tutor ink rides the existing whiteboard channel (unchanged).
+  // Student ink, laser, permissions and backgrounds ride the Supabase channel
+  // as small realtime messages.
   // ============================================
   const getPoint = (e) => {
     const rect = canvasRef.current.getBoundingClientRect();
@@ -708,73 +838,270 @@ const TutorSession = () => {
     };
   };
 
+  const flushPending = (stroke) => {
+    if (!stroke || !pendingPtsRef.current.length) return;
+    sendChannel('ink_points', { page: stroke.page, id: stroke.id, points: pendingPtsRef.current });
+    pendingPtsRef.current = [];
+  };
+
+  // add a finished stroke (text) and share it
+  const commitStroke = (stroke) => {
+    if (isTutor) {
+      drawingDataRef.current = [...drawingDataRef.current, stroke];
+      pageStrokesRef.current[currentPageRef.current] = drawingDataRef.current;
+      redraw();
+      broadcastWBRef.current('draw', drawingDataRef.current);
+    } else {
+      upsertStroke(peerInkRef.current, stroke.page, stroke);
+      redraw();
+      sendChannel('ink_start', { page: stroke.page, stroke });
+    }
+    setSessionStats(prev => ({ ...prev, whiteboardActions: prev.whiteboardActions + 1 }));
+  };
+
+  const commitText = () => {
+    const d = textDraftRef.current;
+    setTextDraft(null);
+    if (!d || !d.value.trim() || !canDraw) return;
+    commitStroke({
+      id: newId(),
+      authorId: userId,
+      authorName: userName,
+      page: currentPageRef.current,
+      tool: 'text',
+      text: d.value.trim(),
+      color: isTutor ? selectedColor : myInkColor,
+      width: strokeWidth,
+      points: [d.p]
+    });
+  };
+
   const startDrawing = (e) => {
-    if (userRole !== 'tutor' || !canvasRef.current) return;
+    if (!canDraw || !canvasRef.current) return;
+    if (currentTool === 'laser') return;
+
+    if (currentTool === 'text') {
+      e.preventDefault();
+      if (textDraftRef.current) commitText();
+      setTextDraft({ p: getPoint(e), value: '', t0: Date.now() });
+      return;
+    }
+
     e.preventDefault();
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
 
     isDrawingRef.current = true;
     redoRef.current = [];
-    drawingDataRef.current = [
-      ...drawingDataRef.current,
-      { tool: currentTool, color: selectedColor, width: strokeWidth, points: [getPoint(e)] }
-    ];
+    peerRedoRef.current = [];
+    pendingPtsRef.current = [];
+
+    const isShape = SHAPE_TOOLS.includes(currentTool);
+    const p = getPoint(e);
+    const stroke = {
+      id: newId(),
+      authorId: userId,
+      authorName: userName,
+      page: currentPageRef.current,
+      tool: currentTool,
+      color: isTutor ? selectedColor : myInkColor,
+      width: strokeWidth,
+      points: isShape ? [p, { ...p }] : [p]
+    };
+    activeStrokeRef.current = stroke;
+
+    if (isTutor) {
+      drawingDataRef.current = [...drawingDataRef.current, stroke];
+    } else {
+      upsertStroke(peerInkRef.current, stroke.page, stroke);
+      if (!isShape) sendChannel('ink_start', { page: stroke.page, stroke: { ...stroke, points: [p] } });
+    }
     redraw();
     setSessionStats(prev => ({ ...prev, whiteboardActions: prev.whiteboardActions + 1 }));
   };
 
+  const sendLaser = (e) => {
+    if (!canDraw || !canvasRef.current) return;
+    const now = Date.now();
+    if (now - lastLaserRef.current < 40) return;
+    lastLaserRef.current = now;
+    const p = getPoint(e);
+    sendChannel('laser', {
+      userId, name: userName, x: p.x, y: p.y, on: true,
+      color: isTutor ? '#ef4444' : myInkColor
+    });
+  };
+
   const draw = (e) => {
-    if (!isDrawingRef.current || userRole !== 'tutor') return;
+    if (currentTool === 'laser') { sendLaser(e); return; }
+    if (!isDrawingRef.current || !canDraw) return;
     e.preventDefault();
-    const strokes = drawingDataRef.current;
-    const last = strokes[strokes.length - 1];
-    if (!last) return;
-    last.points.push(getPoint(e));
+    const stroke = activeStrokeRef.current;
+    if (!stroke) return;
+    const p = getPoint(e);
+    const isShape = SHAPE_TOOLS.includes(stroke.tool);
+
+    if (isShape) stroke.points[1] = p;
+    else stroke.points.push(p);
     redraw();
 
-    // live feel: students see the stroke as it is written
     const now = Date.now();
-    if (now - lastBroadcastRef.current > 120) {
-      lastBroadcastRef.current = now;
-      broadcastWBRef.current('draw', drawingDataRef.current);
+    if (isTutor) {
+      // live feel: students see the stroke as it is written
+      if (now - lastBroadcastRef.current > 120) {
+        lastBroadcastRef.current = now;
+        broadcastWBRef.current('draw', drawingDataRef.current);
+      }
+    } else if (!isShape) {
+      pendingPtsRef.current.push(p);
+      if (now - lastInkFlushRef.current > 100) {
+        lastInkFlushRef.current = now;
+        flushPending(stroke);
+      }
     }
   };
 
   const stopDrawing = () => {
     if (!isDrawingRef.current) return;
     isDrawingRef.current = false;
-    if (userRole === 'tutor') {
+    const stroke = activeStrokeRef.current;
+    activeStrokeRef.current = null;
+
+    if (isTutor) {
       pageStrokesRef.current[currentPageRef.current] = drawingDataRef.current;
       broadcastWBRef.current('draw', drawingDataRef.current);
+    } else if (stroke) {
+      if (SHAPE_TOOLS.includes(stroke.tool)) {
+        sendChannel('ink_start', { page: stroke.page, stroke });
+      } else {
+        flushPending(stroke);
+      }
     }
   };
 
+  const handlePointerLeave = () => {
+    stopDrawing();
+    if (currentTool === 'laser' && canDraw) sendChannel('laser', { userId, on: false });
+  };
+
   const clearWhiteboard = () => {
-    if (userRole !== 'tutor') return;
-    redoRef.current = [];
-    setStrokes([]);
-    pageStrokesRef.current[currentPageRef.current] = [];
-    clearWhiteboardRemote();
+    if (!canDraw) return;
+    const page = currentPageRef.current;
+    if (isTutor) {
+      redoRef.current = [];
+      setStrokes([]);
+      pageStrokesRef.current[page] = [];
+      peerInkRef.current[page] = [];
+      redraw();
+      clearWhiteboardRemote();
+      sendChannel('ink_clear_page', { page });
+    } else {
+      peerInkRef.current[page] = (peerInkRef.current[page] || []).filter(s => s.authorId !== userId);
+      peerRedoRef.current = [];
+      redraw();
+      sendChannel('ink_clear_mine', { page, authorId: userId });
+    }
   };
 
   const undo = () => {
-    if (userRole !== 'tutor') return;
-    const strokes = drawingDataRef.current;
-    if (!strokes.length) return;
-    redoRef.current.push(strokes[strokes.length - 1]);
-    const next = strokes.slice(0, -1);
-    setStrokes(next);
-    pageStrokesRef.current[currentPageRef.current] = next;
-    broadcastWBRef.current('draw', next);
+    if (!canDraw) return;
+    if (isTutor) {
+      const strokes = drawingDataRef.current;
+      if (!strokes.length) return;
+      redoRef.current.push(strokes[strokes.length - 1]);
+      const next = strokes.slice(0, -1);
+      setStrokes(next);
+      pageStrokesRef.current[currentPageRef.current] = next;
+      broadcastWBRef.current('draw', next);
+    } else {
+      const page = currentPageRef.current;
+      const list = peerInkRef.current[page] || [];
+      let idx = -1;
+      for (let i = list.length - 1; i >= 0; i--) { if (list[i].authorId === userId) { idx = i; break; } }
+      if (idx < 0) return;
+      const [removed] = list.splice(idx, 1);
+      peerRedoRef.current.push(removed);
+      redraw();
+      sendChannel('ink_remove', { page, id: removed.id });
+    }
   };
 
   const redo = () => {
-    if (userRole !== 'tutor' || !redoRef.current.length) return;
-    const stroke = redoRef.current.pop();
-    const next = [...drawingDataRef.current, stroke];
-    setStrokes(next);
-    pageStrokesRef.current[currentPageRef.current] = next;
-    broadcastWBRef.current('draw', next);
+    if (!canDraw) return;
+    if (isTutor) {
+      if (!redoRef.current.length) return;
+      const stroke = redoRef.current.pop();
+      const next = [...drawingDataRef.current, stroke];
+      setStrokes(next);
+      pageStrokesRef.current[currentPageRef.current] = next;
+      broadcastWBRef.current('draw', next);
+    } else {
+      if (!peerRedoRef.current.length) return;
+      const stroke = peerRedoRef.current.pop();
+      upsertStroke(peerInkRef.current, stroke.page, stroke);
+      redraw();
+      sendChannel('ink_start', { page: stroke.page, stroke });
+    }
+  };
+
+  // ============================================
+  // PERMISSIONS, BACKGROUND, EXPORT
+  // ============================================
+  const togglePermission = (uid) => {
+    if (!isTutor || !uid) return;
+    const cur = allowedRef.current;
+    const next = cur.includes(uid) ? cur.filter(x => x !== uid) : [...cur, uid];
+    allowedRef.current = next;
+    setAllowedIds(next);
+    sendChannel('perm', { allowed: next });
+  };
+
+  const changeBackground = (bg) => {
+    if (!isTutor) return;
+    boardBgRef.current = bg;
+    setBoardBg(bg);
+    sendChannel('board_bg', { bg });
+  };
+
+  // Save what is on screen (slide or board + everyone's ink) as a PNG
+  const exportPng = () => {
+    const stageEl = canvasRef.current?.parentElement;
+    if (!stageEl) return;
+    const r = stageEl.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+
+    const W = 1600;
+    const H = Math.max(1, Math.round(W * r.height / r.width));
+    const out = document.createElement('canvas');
+    out.width = W; out.height = H;
+    const octx = out.getContext('2d');
+    octx.fillStyle = '#ffffff';
+    octx.fillRect(0, 0, W, H);
+
+    if (sharedDocRef.current && pdfCanvasRef.current && pdfCanvasRef.current.width) {
+      octx.drawImage(pdfCanvasRef.current, 0, 0, W, H);
+    } else {
+      drawBackground(octx, W, H, boardBgRef.current);
+    }
+
+    // ink goes on its own layer first so the eraser only cuts ink, not the slide
+    const ink = document.createElement('canvas');
+    ink.width = W; ink.height = H;
+    const ictx = ink.getContext('2d');
+    drawingDataRef.current.forEach(s => paintStroke(ictx, s, W, H));
+    (peerInkRef.current[currentPageRef.current] || []).forEach(s => paintStroke(ictx, s, W, H));
+    octx.drawImage(ink, 0, 0);
+
+    out.toBlob((blob) => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `whiteboard-page-${currentPageRef.current}.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    }, 'image/png');
   };
 
   // ============================================
@@ -812,6 +1139,14 @@ const TutorSession = () => {
       payload: { url: doc.url, name: doc.name, numPages: doc.numPages, page, senderId: userId }
     });
   }, [userId]);
+
+  // tutor: tell a newcomer who may draw, the background, and everyone's ink
+  const sendBoardState = useCallback(() => {
+    if (userRole !== 'tutor') return;
+    sendChannel('perm', { allowed: allowedRef.current });
+    sendChannel('board_bg', { bg: boardBgRef.current });
+    sendChannel('ink_sync', { byPage: peerInkRef.current });
+  }, [userRole, sendChannel]);
 
   const handleFilePicked = async (e) => {
     const file = e.target.files?.[0];
@@ -859,6 +1194,7 @@ const TutorSession = () => {
 
       // 3. start from a clean page 1 and tell the students
       pageStrokesRef.current = {};
+      peerInkRef.current = {};
       redoRef.current = [];
       setStrokes([]);
       clearWhiteboardRemote();
@@ -895,9 +1231,9 @@ const TutorSession = () => {
 
     const strokes = pageStrokesRef.current[n] || [];
     redoRef.current = [];
+    currentPageRef.current = n;
     setStrokes(strokes);
     setCurrentPage(n);
-    currentPageRef.current = n;
 
     channelRef.current?.send({ type: 'broadcast', event: 'slide_page', payload: { page: n } });
     broadcastWBRef.current('draw', strokes);
@@ -907,6 +1243,7 @@ const TutorSession = () => {
     if (userRole !== 'tutor') return;
     channelRef.current?.send({ type: 'broadcast', event: 'slide_stop', payload: {} });
     pageStrokesRef.current = {};
+    peerInkRef.current = {};
     redoRef.current = [];
     setStrokes([]);
     clearWhiteboardRemote();
@@ -928,15 +1265,18 @@ const TutorSession = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, [userRole, sharedDoc, goToPage]);
 
-  // when a new person joins, the tutor re-sends the slide + what is written on it
+  // when a new person joins, the tutor re-sends the slide, the board state
+  // (who may draw, background, student ink) and what is written on it
   useEffect(() => {
-    if (userRole !== 'tutor' || !sharedDocRef.current) return;
+    if (userRole !== 'tutor') return;
+    sendBoardState();
+    if (!sharedDocRef.current) return;
     sendSlideState(sharedDocRef.current, currentPageRef.current);
     broadcastWBRef.current('draw', drawingDataRef.current);
-  }, [participants.length, userRole, sendSlideState]);
+  }, [participants.length, userRole, sendSlideState, sendBoardState]);
 
   // ============================================
-  // CHAT + SLIDE MESSAGES (SUPABASE REALTIME)
+  // CHAT + SLIDE + COLLABORATION MESSAGES (SUPABASE REALTIME)
   // ============================================
   useEffect(() => {
     if (!sessionId || !userId) return undefined;
@@ -983,30 +1323,101 @@ const TutorSession = () => {
         setSharedDoc(prev => {
           if (prev?.url === payload.url) return { ...prev, numPages: payload.numPages };
           drawingDataRef.current = [];
+          peerInkRef.current = {};
           return { url: payload.url, name: payload.name, numPages: payload.numPages };
         });
-        setCurrentPage(payload.page || 1);
         currentPageRef.current = payload.page || 1;
+        setCurrentPage(payload.page || 1);
+        redraw();
       })
       .on('broadcast', { event: 'slide_page' }, ({ payload }) => {
         if (userRole === 'tutor' || !payload) return;
         drawingDataRef.current = [];   // clear old page ink right away
+        currentPageRef.current = payload.page || 1;
         redraw();
         setCurrentPage(payload.page || 1);
-        currentPageRef.current = payload.page || 1;
       })
       .on('broadcast', { event: 'slide_stop' }, () => {
         if (userRole === 'tutor') return;
         drawingDataRef.current = [];
+        peerInkRef.current = {};
+        currentPageRef.current = 1;
         redraw();
         setSharedDoc(null);
         setCurrentPage(1);
       })
       .on('broadcast', { event: 'slides_request' }, () => {
         // a student just arrived and asks what is being shown
-        if (userRole !== 'tutor' || !sharedDocRef.current) return;
+        if (userRole !== 'tutor') return;
+        sendBoardState();
+        if (!sharedDocRef.current) return;
         sendSlideState(sharedDocRef.current, currentPageRef.current);
         broadcastWBRef.current('draw', drawingDataRef.current);
+      })
+      // ---- realtime collaboration ----
+      .on('broadcast', { event: 'ink_start' }, ({ payload }) => {
+        const stroke = payload?.stroke;
+        if (!stroke || stroke.authorId === userId) return;
+        // the tutor is the gatekeeper: ignore ink from anyone not allowed
+        if (userRole === 'tutor' && !allowedRef.current.includes(stroke.authorId)) return;
+        upsertStroke(peerInkRef.current, payload.page, stroke);
+        redraw();
+      })
+      .on('broadcast', { event: 'ink_points' }, ({ payload }) => {
+        if (!payload) return;
+        const list = peerInkRef.current[payload.page] || [];
+        const s = list.find(x => x.id === payload.id);
+        if (!s || s.authorId === userId) return;
+        s.points.push(...(payload.points || []));
+        redraw();
+      })
+      .on('broadcast', { event: 'ink_remove' }, ({ payload }) => {
+        if (!payload) return;
+        const list = peerInkRef.current[payload.page];
+        if (!list) return;
+        peerInkRef.current[payload.page] = list.filter(s => s.id !== payload.id);
+        redraw();
+      })
+      .on('broadcast', { event: 'ink_clear_mine' }, ({ payload }) => {
+        if (!payload) return;
+        const list = peerInkRef.current[payload.page];
+        if (!list) return;
+        peerInkRef.current[payload.page] = list.filter(s => s.authorId !== payload.authorId);
+        redraw();
+      })
+      .on('broadcast', { event: 'ink_clear_page' }, ({ payload }) => {
+        if (!payload) return;
+        peerInkRef.current[payload.page] = [];
+        redraw();
+      })
+      .on('broadcast', { event: 'ink_sync' }, ({ payload }) => {
+        if (userRole === 'tutor' || !payload?.byPage) return;
+        peerInkRef.current = payload.byPage;
+        redraw();
+      })
+      .on('broadcast', { event: 'perm' }, ({ payload }) => {
+        if (userRole === 'tutor' || !payload) return;
+        const next = Array.isArray(payload.allowed) ? payload.allowed : [];
+        allowedRef.current = next;
+        setAllowedIds(next);
+      })
+      .on('broadcast', { event: 'board_bg' }, ({ payload }) => {
+        if (userRole === 'tutor' || !payload) return;
+        boardBgRef.current = payload.bg || 'plain';
+        setBoardBg(payload.bg || 'plain');
+      })
+      .on('broadcast', { event: 'laser' }, ({ payload }) => {
+        if (!payload || payload.userId === userId) return;
+        const id = payload.userId;
+        clearTimeout(laserTimersRef.current[id]);
+        if (!payload.on) {
+          setLasers(prev => { const n = { ...prev }; delete n[id]; return n; });
+          return;
+        }
+        setLasers(prev => ({ ...prev, [id]: { x: payload.x, y: payload.y, color: payload.color, name: payload.name } }));
+        laserTimersRef.current[id] = setTimeout(() => {
+          setLasers(prev => { const n = { ...prev }; delete n[id]; return n; });
+        }, 1500);
       })
       .subscribe((status) => {
         if (status === 'SUBSCRIBED' && userRole !== 'tutor') {
@@ -1016,8 +1427,27 @@ const TutorSession = () => {
 
     channelRef.current = channel;
 
-    return () => supabase.removeChannel(channel);
-  }, [sessionId, userId, userRole, redraw, sendSlideState]);
+    return () => {
+      Object.values(laserTimersRef.current).forEach(clearTimeout);
+      laserTimersRef.current = {};
+      supabase.removeChannel(channel);
+    };
+  }, [sessionId, userId, userRole, redraw, sendSlideState, sendBoardState]);
+
+  // if the tutor takes drawing away while a student is mid-stroke or typing
+  useEffect(() => {
+    if (canDraw) return;
+    isDrawingRef.current = false;
+    activeStrokeRef.current = null;
+    setTextDraft(null);
+  }, [canDraw]);
+
+  // focus the on-board text box shortly after it appears
+  useEffect(() => {
+    if (!textDraft) return undefined;
+    const t = setTimeout(() => textInputRef.current?.focus(), 30);
+    return () => clearTimeout(t);
+  }, [textDraft?.t0]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ============================================
   // TIMERS, EFFECTS
@@ -1201,6 +1631,18 @@ const TutorSession = () => {
 
   const handleLeaveWaitingRoom = () => { leaveWebRTCSession(); navigate('/my-sessions'); };
 
+  // one toolbar button (icon turns white when the tool is active)
+  const renderTool = (tool, Icon, idle, title) => (
+    <button
+      key={tool}
+      className={`tool-btn ${currentTool === tool ? 'active' : ''}`}
+      onClick={() => { if (textDraftRef.current) commitText(); setCurrentTool(tool); }}
+      title={title}
+    >
+      <Icon size={16} color={currentTool === tool ? IC.white : idle} />
+    </button>
+  );
+
   if (!roleLoaded) return <div className="session-loading"><div className="loading-spinner"></div><p>Loading session...</p></div>;
   if (!tutor) {
     return (
@@ -1219,6 +1661,8 @@ const TutorSession = () => {
       />
     );
   }
+
+  const inkColorNow = isTutor ? selectedColor : myInkColor;
 
   return (
     <div
@@ -1328,7 +1772,9 @@ const TutorSession = () => {
             <div className="whiteboard-header">
               <h4>
                 <Pencil size={15} color={IC.violet} className="ic-inline" /> Interactive Whiteboard{' '}
-                {!isTutorUser && <span style={{ fontSize: '11px', color: IC.red }}>(View Only)</span>}
+                {!isTutorUser && (canDraw
+                  ? <span style={{ fontSize: '11px', color: IC.green }}>(You can draw)</span>
+                  : <span style={{ fontSize: '11px', color: IC.red }}>(View Only)</span>)}
               </h4>
 
               {/* ===== Slide sharing controls ===== */}
@@ -1371,33 +1817,41 @@ const TutorSession = () => {
               </div>
 
               <div className="whiteboard-tools">
-                {isTutorUser ? (
+                {canDraw && (
                   <>
-                    <button className={`tool-btn ${currentTool === 'pen' ? 'active' : ''}`} onClick={() => setCurrentTool('pen')} title="Pen">
-                      <Pencil size={16} color={currentTool === 'pen' ? IC.white : IC.violet} />
-                    </button>
-                    <button className={`tool-btn ${currentTool === 'highlighter' ? 'active' : ''}`} onClick={() => setCurrentTool('highlighter')} title="Highlighter">
-                      <Highlighter size={16} color={currentTool === 'highlighter' ? IC.white : IC.amber} />
-                    </button>
-                    <button className={`tool-btn ${currentTool === 'eraser' ? 'active' : ''}`} onClick={() => setCurrentTool('eraser')} title="Eraser">
-                      <Eraser size={16} color={currentTool === 'eraser' ? IC.white : IC.pink} />
-                    </button>
-                    <input type="color" value={selectedColor} onChange={(e) => setSelectedColor(e.target.value)} className="color-picker" title="Color" />
+                    {renderTool('pen', Pencil, IC.violet, 'Pen')}
+                    {renderTool('highlighter', Highlighter, IC.amber, 'Highlighter')}
+                    {isTutorUser && renderTool('eraser', Eraser, IC.pink, 'Eraser')}
+                    {renderTool('line', Minus, IC.cyan, 'Line')}
+                    {renderTool('arrow', ArrowUpRight, IC.blue, 'Arrow')}
+                    {renderTool('rect', Square, IC.green, 'Rectangle')}
+                    {renderTool('ellipse', Circle, IC.green, 'Ellipse')}
+                    {renderTool('text', Type, IC.amber, 'Text')}
+                    {renderTool('laser', Crosshair, IC.red, 'Laser pointer')}
+                    {isTutorUser && (
+                      <input type="color" value={selectedColor} onChange={(e) => setSelectedColor(e.target.value)} className="color-picker" title="Color" />
+                    )}
                     <select value={strokeWidth} onChange={(e) => setStrokeWidth(Number(e.target.value))} className="stroke-select">
                       <option value={2}>Thin</option><option value={4}>Medium</option><option value={6}>Thick</option>
                     </select>
+                    {isTutorUser && !sharedDoc && (
+                      <select value={boardBg} onChange={(e) => changeBackground(e.target.value)} className="stroke-select" title="Board background">
+                        <option value="plain">Plain</option>
+                        <option value="grid">Graph paper</option>
+                        <option value="lined">Lined paper</option>
+                      </select>
+                    )}
                     <button className="tool-btn" onClick={undo} title="Undo"><Undo2 size={16} color={IC.blue} /></button>
                     <button className="tool-btn" onClick={redo} title="Redo"><Redo2 size={16} color={IC.cyan} /></button>
-                    <button className="tool-btn clear" onClick={clearWhiteboard} title="Clear this page"><Trash2 size={16} color={IC.red} /></button>
-                    <button className="tool-btn" onClick={() => setIsFullscreen(!isFullscreen)} title="Toggle Fullscreen">
-                      {isFullscreen ? <Minimize2 size={16} color={IC.green} /> : <Maximize2 size={16} color={IC.green} />}
-                    </button>
+                    <button className="tool-btn clear" onClick={clearWhiteboard} title={isTutorUser ? 'Clear this page' : 'Clear my writing'}><Trash2 size={16} color={IC.red} /></button>
                   </>
-                ) : (
-                  <button className="tool-btn" onClick={() => setIsFullscreen(!isFullscreen)} title="Toggle Fullscreen">
-                    {isFullscreen ? <Minimize2 size={16} color={IC.green} /> : <Maximize2 size={16} color={IC.green} />}
-                  </button>
                 )}
+                <button className="tool-btn" onClick={exportPng} title="Save this page as an image">
+                  <Download size={16} color={IC.cyan} />
+                </button>
+                <button className="tool-btn" onClick={() => setIsFullscreen(!isFullscreen)} title="Toggle Fullscreen">
+                  {isFullscreen ? <Minimize2 size={16} color={IC.green} /> : <Maximize2 size={16} color={IC.green} />}
+                </button>
               </div>
             </div>
 
@@ -1406,7 +1860,7 @@ const TutorSession = () => {
             <div ref={wrapperRef} className={`whiteboard-wrapper ${sharedDoc ? 'has-doc' : ''}`}>
               <div
                 className={`slide-stage ${stage.fit ? 'fit' : ''}`}
-                style={{ width: stage.w, height: stage.h }}
+                style={{ width: stage.w, height: stage.h, ...(sharedDoc ? {} : bgCss(boardBg, stagePxW)) }}
               >
                 {sharedDoc && <canvas ref={pdfCanvasRef} className="pdf-canvas" />}
                 <canvas
@@ -1416,9 +1870,52 @@ const TutorSession = () => {
                   onPointerMove={draw}
                   onPointerUp={stopDrawing}
                   onPointerCancel={stopDrawing}
-                  onPointerLeave={stopDrawing}
-                  style={{ cursor: isTutorUser ? 'crosshair' : 'default', background: 'transparent' }}
+                  onPointerLeave={handlePointerLeave}
+                  style={{ cursor: canDraw ? (currentTool === 'text' ? 'text' : 'crosshair') : 'default', background: 'transparent' }}
                 />
+
+                {/* live laser pointers (tutor and allowed students) */}
+                {Object.entries(lasers).map(([id, l]) => (
+                  <div
+                    key={id}
+                    className="laser-dot"
+                    style={{
+                      left: `${l.x * 100}%`,
+                      top: `${l.y * 100}%`,
+                      background: l.color,
+                      boxShadow: `0 0 12px 4px ${l.color}`
+                    }}
+                  >
+                    {l.name && <span className="laser-name" style={{ background: l.color }}>{l.name}</span>}
+                  </div>
+                ))}
+
+                {/* on-board text box */}
+                {textDraft && canDraw && (
+                  <input
+                    ref={textInputRef}
+                    className="board-text-input"
+                    value={textDraft.value}
+                    placeholder="Type here"
+                    onChange={(e) => setTextDraft({ ...textDraftRef.current, value: e.target.value })}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') { e.preventDefault(); commitText(); }
+                      if (e.key === 'Escape') { e.preventDefault(); setTextDraft(null); }
+                    }}
+                    onBlur={() => {
+                      const d = textDraftRef.current;
+                      if (!d) return;
+                      if (Date.now() - d.t0 < 250) { textInputRef.current?.focus(); return; }
+                      commitText();
+                    }}
+                    style={{
+                      left: `${textDraft.p.x * 100}%`,
+                      top: `${textDraft.p.y * 100}%`,
+                      color: inkColorNow,
+                      fontSize: `${(12 + strokeWidth * 4) * (stagePxW / STROKE_BASE_WIDTH)}px`
+                    }}
+                  />
+                )}
               </div>
 
               {sharedDoc && pdfLoading && (
@@ -1467,14 +1964,36 @@ const TutorSession = () => {
                   <span className="role-badge">{userRole === 'tutor' ? 'Tutor' : 'Student'}</span>
                 </div>
               ) : (
-                participants.map(p => (
-                  <div key={p.userId} className="participant-item">
-                    <span className="status-dot online"></span>
-                    <span>{p.name || (p.userId ? p.userId.slice(0, 8) : 'User')}</span>
-                    <span className="role-badge">{p.role === 'tutor' ? 'Tutor' : 'Student'}</span>
-                    {!p.audioEnabled && <MicOff size={14} color={IC.red} />}
-                  </div>
-                ))
+                participants.map(p => {
+                  const isStudentRow = p.role !== 'tutor';
+                  const mayDraw = allowedIds.includes(p.userId);
+                  return (
+                    <div key={p.userId} className="participant-item">
+                      <span className="status-dot online"></span>
+                      <span>{p.name || (p.userId ? p.userId.slice(0, 8) : 'User')}</span>
+                      {isStudentRow && (
+                        <span
+                          className="color-dot"
+                          title="Ink colour"
+                          style={{ background: getAuthorColor(p.userId) }}
+                        ></span>
+                      )}
+                      <span className="role-badge">{p.role === 'tutor' ? 'Tutor' : 'Student'}</span>
+                      {isTutorUser && isStudentRow && p.userId !== userId && (
+                        <button
+                          type="button"
+                          className={`perm-btn ${mayDraw ? 'on' : ''}`}
+                          onClick={() => togglePermission(p.userId)}
+                          title={mayDraw ? 'Drawing allowed. Click to make view only' : 'View only. Click to allow drawing'}
+                          aria-pressed={mayDraw}
+                        >
+                          {mayDraw ? <Pencil size={13} color={IC.green} /> : <Eye size={13} color={IC.slate} />}
+                        </button>
+                      )}
+                      {!p.audioEnabled && <MicOff size={14} color={IC.red} />}
+                    </div>
+                  );
+                })
               )}
             </div>
 

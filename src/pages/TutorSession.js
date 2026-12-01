@@ -556,10 +556,11 @@ const TutorSession = () => {
   const [sessionEnded, setSessionEnded] = useState(false);
   const [sessionStats, setSessionStats] = useState({ whiteboardActions: 0, messagesSent: 0, handRaises: 0, startTime: Date.now() });
 
-  // ===== NEW MODAL / POPUP STATES =====
-  const [handRaiseToasts, setHandRaiseToasts] = useState([]);     // tutor: stack of { id, name, time }
+  // ===== MODAL / POPUP STATES =====
+  const [handRaiseToasts, setHandRaiseToasts] = useState([]);     // tutor only: { id, userId, name, time }
   const [permissionModal, setPermissionModal] = useState(null);    // student: { type: 'granted' | 'revoked', name }
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false); // leave confirmation modal
+  const [chatError, setChatError] = useState('');
 
   const canvasRef = useRef(null);
   const ctxRef = useRef(null);
@@ -572,6 +573,8 @@ const TutorSession = () => {
   const emojiPickerRef = useRef(null);
   const timerRef = useRef(null);
   const typingTimeoutRef = useRef(null);
+  const remoteTypingTimerRef = useRef(null);
+  const seenMsgIdsRef = useRef(new Set());
   const channelRef = useRef(null);
   const containerRef = useRef(null);
   const textInputRef = useRef(null);
@@ -620,6 +623,39 @@ const TutorSession = () => {
     if (!ch) return;
     try { ch.send({ type: 'broadcast', event, payload }); } catch (e) {}
   }, []);
+
+  // ============================================
+  // CHAT HELPERS
+  // ============================================
+  // Adds a message once, no matter whether it arrives via DB realtime, broadcast, or our own insert
+  const addMessage = useCallback((msg, opts = {}) => {
+    if (!msg || msg.id == null) return;
+    const { replaceId, silent } = opts;
+    const isNew = !seenMsgIdsRef.current.has(msg.id);
+    seenMsgIdsRef.current.add(msg.id);
+
+    setMessages(prev => {
+      const base = replaceId ? prev.filter(m => m.id !== replaceId) : prev;
+      return base.some(m => m.id === msg.id) ? base : [...base, msg];
+    });
+
+    if (isNew && !silent && msg.sender_id !== userId && msg.type !== 'system') {
+      SoundGenerator.generateMessageSound();
+      setTypingUsers([]);
+    }
+  }, [userId]);
+
+  // Save to DB, then instantly push the saved row to everyone else
+  const insertAndShare = useCallback(async (row, replaceId) => {
+    const { data, error } = await supabase.from('messages').insert([row]).select().single();
+    if (error || !data) {
+      console.error('Message insert failed:', error);
+      return null;
+    }
+    addMessage(data, { replaceId, silent: true });
+    sendChannel('chat_message', { message: data });
+    return data;
+  }, [addMessage, sendChannel]);
 
   // ============================================
   // CANVAS: paint + size
@@ -1164,14 +1200,14 @@ const TutorSession = () => {
       currentPageRef.current = 1;
       sendSlideState(doc, 1);
 
-      supabase.from('messages').insert([{
+      insertAndShare({
         session_id: sessionId,
         sender_id: 'system',
         sender_name: 'System',
         sender_role: 'system',
         message: `${userName} shared "${file.name}"`,
         type: 'system'
-      }]);
+      });
     } catch (err) {
       console.error('Share file error:', err);
       setShareError(err?.message || 'Could not share that file. Please try again.');
@@ -1237,43 +1273,55 @@ const TutorSession = () => {
     if (!sessionId || !userId) return undefined;
 
     const fetchMessages = async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('messages')
         .select('*')
         .eq('session_id', sessionId)
         .order('created_at', { ascending: true });
-      if (data) setMessages(data);
+      if (error) { console.error('Fetch messages failed:', error); return; }
+      if (!data) return;
+      data.forEach(m => seenMsgIdsRef.current.add(m.id));
+      setMessages(prev => {
+        const byId = new Map();
+        data.forEach(m => byId.set(m.id, m));
+        prev.forEach(m => { if (!byId.has(m.id)) byId.set(m.id, m); });
+        return Array.from(byId.values()).sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+      });
     };
     fetchMessages();
 
-    const channel = supabase.channel(`chat-${sessionId}`)
+    const channel = supabase.channel(`chat-${sessionId}`, { config: { broadcast: { self: false } } })
+      // Path 1: DB realtime (works if enabled on the table)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `session_id=eq.${sessionId}` }, (payload) => {
-        const newMsg = payload.new;
-        setMessages(prev => {
-          if (prev.find(m => m.id === newMsg.id)) return prev;
-          return [...prev, newMsg];
-        });
-        if (newMsg.sender_id !== userId && newMsg.type !== 'system') {
-          SoundGenerator.generateMessageSound();
-        }
-        if (newMsg.type === 'raise_hand' && userRole === 'tutor') {
-          SoundGenerator.generateRaiseHandSound();
-          // NEW: stacked, auto-dismissing hand-raise toast (Google Meet style)
-          setHandRaiseToasts(prev => [
-            ...prev,
-            { id: `hr-${newMsg.id || Date.now()}-${Math.random().toString(36).slice(2, 5)}`, name: newMsg.sender_name, time: Date.now() }
-          ]);
-        }
+        addMessage(payload.new);
       })
-      .on('broadcast', { event: 'typing' }, (payload) => {
-        if (payload.payload.userId !== userId) {
-          setTypingUsers([payload.payload.name]);
-        }
+      // Path 2: instant broadcast (always works)
+      .on('broadcast', { event: 'chat_message' }, ({ payload }) => {
+        if (payload?.message) addMessage(payload.message);
       })
-      .on('broadcast', { event: 'stopped_typing' }, (payload) => {
-        if (payload.payload.userId !== userId) {
-          setTypingUsers([]);
-        }
+      // Hand raise: TUTOR ONLY (broadcast never echoes back to the student who sent it)
+      .on('broadcast', { event: 'hand_raise' }, ({ payload }) => {
+        if (userRole !== 'tutor' || !payload || payload.userId === userId) return;
+        SoundGenerator.generateRaiseHandSound();
+        setHandRaiseToasts(prev => [
+          ...prev.filter(t => t.userId !== payload.userId),
+          { id: payload.id || `hr-${Date.now()}`, userId: payload.userId, name: payload.name || 'A student', time: Date.now() }
+        ]);
+      })
+      .on('broadcast', { event: 'hand_lower' }, ({ payload }) => {
+        if (userRole !== 'tutor' || !payload) return;
+        setHandRaiseToasts(prev => prev.filter(t => t.userId !== payload.userId));
+      })
+      .on('broadcast', { event: 'typing' }, ({ payload }) => {
+        if (!payload || payload.userId === userId) return;
+        setTypingUsers([payload.name]);
+        clearTimeout(remoteTypingTimerRef.current);
+        remoteTypingTimerRef.current = setTimeout(() => setTypingUsers([]), 3000);
+      })
+      .on('broadcast', { event: 'stopped_typing' }, ({ payload }) => {
+        if (!payload || payload.userId === userId) return;
+        clearTimeout(remoteTypingTimerRef.current);
+        setTypingUsers([]);
       })
       .on('broadcast', { event: 'slide_state' }, ({ payload }) => {
         if (!payload || payload.senderId === userId) return;
@@ -1357,7 +1405,7 @@ const TutorSession = () => {
         allowedRef.current = next;
         setAllowedIds(next);
 
-        // NEW: show the student a friendly permission modal
+        // Show the student a friendly permission modal
         if (nowAllowed && !wasAllowed) {
           SoundGenerator.generatePermissionSound();
           setPermissionModal({ type: 'granted', name: userName });
@@ -1384,8 +1432,14 @@ const TutorSession = () => {
         }, 1500);
       })
       .subscribe((status) => {
-        if (status === 'SUBSCRIBED' && userRole !== 'tutor') {
-          channel.send({ type: 'broadcast', event: 'slides_request', payload: { userId } });
+        if (status === 'SUBSCRIBED') {
+          fetchMessages(); // catch anything missed while connecting
+          if (userRole !== 'tutor') {
+            channel.send({ type: 'broadcast', event: 'slides_request', payload: { userId } });
+          }
+        }
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.error('Realtime channel problem:', status);
         }
       });
 
@@ -1394,26 +1448,36 @@ const TutorSession = () => {
     return () => {
       Object.values(laserTimersRef.current).forEach(clearTimeout);
       laserTimersRef.current = {};
+      clearTimeout(remoteTypingTimerRef.current);
       supabase.removeChannel(channel);
     };
-  }, [sessionId, userId, userRole, redraw, sendSlideState, sendBoardState]);
+  }, [sessionId, userId, userRole, redraw, sendSlideState, sendBoardState, addMessage]);
 
   // ============================================
-  // AUTO-DISMISS HAND-RAISE TOASTS (6s) + PERMISSION MODAL (6s)
+  // AUTO-DISMISS: hand-raise popups (12s), permission modal (6s), chat error (5s)
   // ============================================
   useEffect(() => {
     if (!handRaiseToasts.length) return undefined;
-    const timers = handRaiseToasts.map(t => setTimeout(() => {
-      setHandRaiseToasts(prev => prev.filter(x => x.id !== t.id));
-    }, 6000));
-    return () => timers.forEach(clearTimeout);
-  }, [handRaiseToasts]);
+    const iv = setInterval(() => {
+      setHandRaiseToasts(prev => {
+        const next = prev.filter(t => Date.now() - t.time < 12000);
+        return next.length === prev.length ? prev : next;
+      });
+    }, 1000);
+    return () => clearInterval(iv);
+  }, [handRaiseToasts.length]);
 
   useEffect(() => {
     if (!permissionModal) return undefined;
     const t = setTimeout(() => setPermissionModal(null), 6000);
     return () => clearTimeout(t);
   }, [permissionModal]);
+
+  useEffect(() => {
+    if (!chatError) return undefined;
+    const t = setTimeout(() => setChatError(''), 5000);
+    return () => clearTimeout(t);
+  }, [chatError]);
 
   // if the tutor takes drawing away while a student is mid-stroke or typing
   useEffect(() => {
@@ -1500,33 +1564,39 @@ const TutorSession = () => {
     return <div className="tutor-avatar-default" style={{ width: '100%', height: '100%', borderRadius: '50%', background: color, color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px', fontWeight: 'bold', textTransform: 'uppercase' }}>{initials || 'T'}</div>;
   };
 
+  // ============================================
+  // SEND MESSAGE (instant for sender, instant broadcast for everyone else)
+  // ============================================
   const sendMessage = async (e) => {
     e?.preventDefault();
-    if (!newMessage.trim()) return;
+    const messageText = newMessage.trim();
+    if (!messageText) return;
 
-    const messageText = newMessage;
     setNewMessage('');
     setShowEmojiPicker(false);
     setSessionStats(prev => ({ ...prev, messagesSent: prev.messagesSent + 1 }));
-
     setTypingUsers([]);
     if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
-    if (channelRef.current) {
-      channelRef.current.send({
-        type: 'broadcast',
-        event: 'stopped_typing',
-        payload: { userId: userId }
-      });
-    }
+    sendChannel('stopped_typing', { userId });
 
-    await supabase.from('messages').insert([{
+    // Show it instantly for the sender
+    const tempId = `tmp-${newId()}`;
+    const row = {
       session_id: sessionId,
       sender_id: userId,
       sender_name: userName || 'You',
       sender_role: userRole,
       message: messageText,
       type: 'text'
-    }]);
+    };
+    setMessages(prev => [...prev, { ...row, id: tempId, created_at: new Date().toISOString() }]);
+
+    const saved = await insertAndShare(row, tempId);
+    if (!saved) {
+      setMessages(prev => prev.filter(m => m.id !== tempId));
+      setNewMessage(messageText);
+      setChatError('Message failed to send. Please try again.');
+    }
   };
 
   const handleTyping = (e) => {
@@ -1552,6 +1622,9 @@ const TutorSession = () => {
     }, 1500);
   };
 
+  // ============================================
+  // RAISE HAND (popup shows on the TUTOR screen only)
+  // ============================================
   const toggleRaiseHand = async () => {
     const newState = !isHandRaised;
     setIsHandRaised(newState);
@@ -1560,14 +1633,20 @@ const TutorSession = () => {
       SoundGenerator.generateRaiseHandSound();
       setSessionStats(prev => ({ ...prev, handRaises: prev.handRaises + 1 }));
 
-      await supabase.from('messages').insert([{
+      // Instant popup for the tutor only
+      sendChannel('hand_raise', { id: newId(), userId, name: userName || 'A student' });
+
+      // Chat log entry (not a popup)
+      insertAndShare({
         session_id: sessionId,
         sender_id: userId,
         sender_name: userName || 'You',
         sender_role: userRole,
         message: `${userName} raised their hand!`,
         type: 'raise_hand'
-      }]);
+      });
+    } else {
+      sendChannel('hand_lower', { userId });
     }
   };
 
@@ -1663,24 +1742,30 @@ const TutorSession = () => {
         </div>
       )}
 
-      {/* ===== TUTOR: HAND-RAISE TOAST STACK (Google Meet style) ===== */}
+      {/* ===== TUTOR ONLY: HAND-RAISE POPUP ===== */}
       {isTutor && handRaiseToasts.length > 0 && (
-        <div className="hand-raise-stack">
-          {handRaiseToasts.map(toast => (
-            <div
-              key={toast.id}
-              className="hand-raise-toast"
-              onClick={() => setHandRaiseToasts(prev => prev.filter(x => x.id !== toast.id))}
-              title="Click to dismiss"
-            >
-              <span className="hand-raise-icon"><Hand size={18} color="#fff" /></span>
-              <div className="hand-raise-body">
-                <span className="hand-raise-name">{toast.name}</span>
-                <span className="hand-raise-sub">raised a hand</span>
+        <div className="hand-modal-stack" role="alert" aria-live="assertive">
+          {handRaiseToasts.map(t => {
+            const dismiss = () => setHandRaiseToasts(prev => prev.filter(x => x.id !== t.id));
+            return (
+              <div key={t.id} className="hand-modal">
+                <div className="hand-modal-icon"><Hand size={26} color="#fff" /></div>
+                <div className="hand-modal-text">
+                  <strong>{t.name}</strong>
+                  <span>raised a hand</span>
+                </div>
+                <div className="hand-modal-actions">
+                  {!allowedIds.includes(t.userId) && (
+                    <button className="hand-modal-btn allow" onClick={() => { togglePermission(t.userId); dismiss(); }}>
+                      <Pencil size={13} /> Allow drawing
+                    </button>
+                  )}
+                  <button className="hand-modal-btn" onClick={dismiss}>Dismiss</button>
+                </div>
+                <button className="hand-modal-x" aria-label="Dismiss" onClick={dismiss}><X size={14} /></button>
               </div>
-              <X size={14} className="hand-raise-close" />
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -2089,6 +2174,8 @@ const TutorSession = () => {
 
                 <div ref={messagesEndRef} />
               </div>
+
+              {chatError && <div className="chat-error">{chatError}</div>}
 
               <form onSubmit={sendMessage} className="chat-input-area">
                 <button type="button" className="emoji-btn" onClick={() => setShowEmojiPicker(!showEmojiPicker)}>

@@ -8,7 +8,8 @@ import {
   Volume2, VolumeX, Highlighter, Eraser, Undo2, Redo2, Trash2, Maximize2,
   Minimize2, Paperclip, FileText, ChevronLeft, ChevronRight, X, Smile, Send,
   GraduationCap, Presentation, LogOut, UserPlus, UserMinus, Loader2, MicOff,
-  Minus, ArrowUpRight, Square, Circle, Type, Crosshair, Download, Eye, ShieldCheck, ShieldOff
+  Minus, ArrowUpRight, Square, Circle, Type, Crosshair, Download, Eye, ShieldCheck, ShieldOff,
+  Image as ImageIcon, ExternalLink
 } from 'lucide-react';
 import useWebRTC from '../hooks/useWebRTC';
 import { supabase } from '../services/supabaseClient';
@@ -38,6 +39,41 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs
 const SLIDES_BUCKET = 'session-slides';
 const MAX_PDF_MB = 25;
 const PDF_RENDER_WIDTH = 1600;
+
+// ============================================
+// CHAT FILE SHARING CONFIG
+// ============================================
+const MAX_CHAT_FILE_MB = 10;
+const CHAT_FILE_EXTS = {
+  pdf: ['pdf'],
+  image: ['png', 'jpg', 'jpeg', 'gif', 'webp'],
+  doc: ['doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'txt', 'csv']
+};
+const ACCEPT_CHAT_FILES = Object.values(CHAT_FILE_EXTS).flat().map(e => `.${e}`).join(',');
+
+const getFileKind = (name = '') => {
+  const ext = String(name).toLowerCase().split('.').pop();
+  if (CHAT_FILE_EXTS.pdf.includes(ext)) return 'pdf';
+  if (CHAT_FILE_EXTS.image.includes(ext)) return 'image';
+  if (CHAT_FILE_EXTS.doc.includes(ext)) return 'doc';
+  return 'other';
+};
+
+const formatBytes = (n) => {
+  if (!n && n !== 0) return '';
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+};
+
+// File messages store their details as JSON inside the existing `message` column
+const parseFileMsg = (m) => {
+  try {
+    const f = JSON.parse(m.message);
+    if (!f || typeof f.url !== 'string' || !/^https?:\/\//i.test(f.url)) return null;
+    return { url: f.url, name: f.name || 'File', size: f.size, kind: f.kind || getFileKind(f.name) };
+  } catch (e) { return null; }
+};
 
 let sharedAudioCtx = null;
 const getAudioCtx = () => {
@@ -561,6 +597,8 @@ const TutorSession = () => {
   const [permissionModal, setPermissionModal] = useState(null);    // student: { type: 'granted' | 'revoked', name }
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false); // leave confirmation modal
   const [chatError, setChatError] = useState('');
+  const [chatUploading, setChatUploading] = useState(false);
+  const [sharingUrl, setSharingUrl] = useState(null);
 
   const canvasRef = useRef(null);
   const ctxRef = useRef(null);
@@ -578,6 +616,8 @@ const TutorSession = () => {
   const channelRef = useRef(null);
   const containerRef = useRef(null);
   const textInputRef = useRef(null);
+  const chatFileInputRef = useRef(null);
+  const shareImgRef = useRef(null);
 
   const drawingDataRef = useRef([]);
   const pageStrokesRef = useRef({});
@@ -738,6 +778,15 @@ const TutorSession = () => {
       return undefined;
     }
 
+    // Images need no PDF parsing: the <img> onLoad sets the aspect ratio
+    if (sharedDoc.kind === 'image') {
+      setPdfDoc(null);
+      setPageAspect(null);
+      setPdfLoading(true);
+      setShareError('');
+      return undefined;
+    }
+
     let cancelled = false;
     setPdfDoc(null);
     setPageAspect(null);
@@ -772,7 +821,7 @@ const TutorSession = () => {
 
     loadPdf();
     return () => { cancelled = true; };
-  }, [sharedDoc?.url]);
+  }, [sharedDoc?.url, sharedDoc?.kind]);
 
   // ============================================
   // PDF: render current page
@@ -1077,7 +1126,10 @@ const TutorSession = () => {
     octx.fillStyle = '#ffffff';
     octx.fillRect(0, 0, W, H);
 
-    if (sharedDocRef.current && pdfCanvasRef.current && pdfCanvasRef.current.width) {
+    const sd = sharedDocRef.current;
+    if (sd?.kind === 'image' && shareImgRef.current?.naturalWidth) {
+      octx.drawImage(shareImgRef.current, 0, 0, W, H);
+    } else if (sd && pdfCanvasRef.current && pdfCanvasRef.current.width) {
       octx.drawImage(pdfCanvasRef.current, 0, 0, W, H);
     } else {
       drawBackground(octx, W, H, boardBgRef.current);
@@ -1135,7 +1187,7 @@ const TutorSession = () => {
     channelRef.current.send({
       type: 'broadcast',
       event: 'slide_state',
-      payload: { url: doc.url, name: doc.name, numPages: doc.numPages, page, senderId: userId }
+      payload: { url: doc.url, name: doc.name, numPages: doc.numPages, kind: doc.kind || 'pdf', page, senderId: userId }
     });
   }, [userId]);
 
@@ -1145,6 +1197,55 @@ const TutorSession = () => {
     sendChannel('board_bg', { bg: boardBgRef.current });
     sendChannel('ink_sync', { byPage: peerInkRef.current });
   }, [userRole, sendChannel]);
+
+  // Start sharing a document (PDF or image) with everyone
+  const activateSharedDoc = useCallback((doc) => {
+    pageStrokesRef.current = {};
+    peerInkRef.current = {};
+    redoRef.current = [];
+    setStrokes([]);
+    clearWhiteboardRemote();
+    setSharedDoc(doc);
+    setCurrentPage(1);
+    currentPageRef.current = 1;
+    sendSlideState(doc, 1);
+  }, [setStrokes, clearWhiteboardRemote, sendSlideState]);
+
+  // Tutor clicks "Share on screen" on a file someone posted in chat
+  const shareFileOnScreen = async (f) => {
+    if (userRole !== 'tutor' || !f?.url) return;
+    if (f.kind !== 'pdf' && f.kind !== 'image') {
+      setShareError('Only PDFs and images can be shown on screen. Use Open to view this file.');
+      return;
+    }
+    setShareError('');
+    setSharingUrl(f.url);
+    try {
+      if (f.kind === 'image') {
+        activateSharedDoc({ url: f.url, name: f.name, numPages: 1, kind: 'image' });
+      } else {
+        const res = await fetch(f.url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const probe = await pdfjsLib.getDocument({ data: new Uint8Array(await res.arrayBuffer()) }).promise;
+        const numPages = probe.numPages;
+        probe.destroy();
+        activateSharedDoc({ url: f.url, name: f.name, numPages, kind: 'pdf' });
+      }
+      insertAndShare({
+        session_id: sessionId,
+        sender_id: 'system',
+        sender_name: 'System',
+        sender_role: 'system',
+        message: `${userName} is showing "${f.name}" on screen`,
+        type: 'system'
+      });
+    } catch (err) {
+      console.error('Share from chat error:', err);
+      setShareError(err?.message || 'Could not share that file on screen.');
+    } finally {
+      setSharingUrl(null);
+    }
+  };
 
   const handleFilePicked = async (e) => {
     const file = e.target.files?.[0];
@@ -1188,17 +1289,7 @@ const TutorSession = () => {
       const { url } = await uploadRes.json();
       if (!url) throw new Error('Backend did not return a file URL');
 
-      pageStrokesRef.current = {};
-      peerInkRef.current = {};
-      redoRef.current = [];
-      setStrokes([]);
-      clearWhiteboardRemote();
-
-      const doc = { url, name: file.name, numPages };
-      setSharedDoc(doc);
-      setCurrentPage(1);
-      currentPageRef.current = 1;
-      sendSlideState(doc, 1);
+      activateSharedDoc({ url, name: file.name, numPages, kind: 'pdf' });
 
       insertAndShare({
         session_id: sessionId,
@@ -1326,10 +1417,10 @@ const TutorSession = () => {
       .on('broadcast', { event: 'slide_state' }, ({ payload }) => {
         if (!payload || payload.senderId === userId) return;
         setSharedDoc(prev => {
-          if (prev?.url === payload.url) return { ...prev, numPages: payload.numPages };
+          if (prev?.url === payload.url) return { ...prev, numPages: payload.numPages, kind: payload.kind || prev.kind || 'pdf' };
           drawingDataRef.current = [];
           peerInkRef.current = {};
-          return { url: payload.url, name: payload.name, numPages: payload.numPages };
+          return { url: payload.url, name: payload.name, numPages: payload.numPages, kind: payload.kind || 'pdf' };
         });
         currentPageRef.current = payload.page || 1;
         setCurrentPage(payload.page || 1);
@@ -1596,6 +1687,61 @@ const TutorSession = () => {
       setMessages(prev => prev.filter(m => m.id !== tempId));
       setNewMessage(messageText);
       setChatError('Message failed to send. Please try again.');
+    }
+  };
+
+  // ============================================
+  // CHAT FILE UPLOAD (students and tutors)
+  // ============================================
+  const handleChatFilePicked = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !userId) return;
+
+    const kind = getFileKind(file.name);
+    if (kind === 'other') {
+      setChatError('That file type is not supported. Use PDF, image, Word, PowerPoint or Excel.');
+      return;
+    }
+    if (file.size > MAX_CHAT_FILE_MB * 1024 * 1024) {
+      setChatError(`That file is too big. The limit is ${MAX_CHAT_FILE_MB} MB.`);
+      return;
+    }
+
+    setChatUploading(true);
+    try {
+      const API_URL = process.env.REACT_APP_API_URL || 'https://eduspantech-backend.onrender.com/api';
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('sessionId', sessionId);
+
+      const res = await fetch(`${API_URL}/upload/session-files`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${localStorage.getItem('accessToken') || ''}` },
+        body: formData
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `Upload failed (${res.status})`);
+      }
+      const { url } = await res.json();
+      if (!url) throw new Error('Backend did not return a file URL');
+
+      const saved = await insertAndShare({
+        session_id: sessionId,
+        sender_id: userId,
+        sender_name: userName || 'You',
+        sender_role: userRole,
+        message: JSON.stringify({ url, name: file.name, size: file.size, kind }),
+        type: 'file'
+      });
+      if (!saved) throw new Error('The file uploaded but could not be posted to chat.');
+      setSessionStats(prev => ({ ...prev, messagesSent: prev.messagesSent + 1 }));
+    } catch (err) {
+      console.error('Chat file error:', err);
+      setChatError(err?.message || 'Could not send that file. Please try again.');
+    } finally {
+      setChatUploading(false);
     }
   };
 
@@ -1986,7 +2132,27 @@ const TutorSession = () => {
                 className={`slide-stage ${stage.fit ? 'fit' : ''}`}
                 style={{ width: stage.w, height: stage.h, ...(sharedDoc ? {} : bgCss(boardBg, stagePxW)) }}
               >
-                {sharedDoc && <canvas ref={pdfCanvasRef} className="pdf-canvas" />}
+                {sharedDoc && sharedDoc.kind !== 'image' && <canvas ref={pdfCanvasRef} className="pdf-canvas" />}
+                {sharedDoc?.kind === 'image' && (
+                  <img
+                    ref={shareImgRef}
+                    key={sharedDoc.url}
+                    src={sharedDoc.url}
+                    alt={sharedDoc.name || 'Shared image'}
+                    crossOrigin="anonymous"
+                    className="pdf-canvas shared-image"
+                    draggable={false}
+                    onLoad={(e) => {
+                      const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
+                      if (w && h) setPageAspect(w / h);
+                      setPdfLoading(false);
+                    }}
+                    onError={() => {
+                      setPdfLoading(false);
+                      setShareError('Could not load that image.');
+                    }}
+                  />
+                )}
                 <canvas
                   ref={canvasRef}
                   className="draw-canvas"
@@ -2044,7 +2210,7 @@ const TutorSession = () => {
                 <div className="slide-loading">Loading slides…</div>
               )}
 
-              {sharedDoc && (
+              {sharedDoc && sharedDoc.kind !== 'image' && (
                 <div className="slide-nav">
                   {isTutorUser ? (
                     <>
@@ -2146,6 +2312,57 @@ const TutorSession = () => {
                     );
                   }
 
+                  if (msg.type === 'file') {
+                    const f = parseFileMsg(msg);
+                    if (!f) return null;
+                    const FileIcon = f.kind === 'image' ? ImageIcon : FileText;
+                    const canShow = isTutor && (f.kind === 'pdf' || f.kind === 'image');
+                    return (
+                      <div key={msg.id} className={`msg-wrapper ${isMe ? 'outgoing' : 'incoming'}`}>
+                        {!isMe && participants.length > 2 && (
+                          <div className="sender-name">
+                            <span className="color-dot" style={{ background: getSenderColor(msg.sender_name) }}></span>
+                            {msg.sender_name}
+                          </div>
+                        )}
+                        <div className="file-card">
+                          {f.kind === 'image' && (
+                            <a href={f.url} target="_blank" rel="noopener noreferrer">
+                              <img className="file-card-thumb" src={f.url} alt={f.name} loading="lazy" />
+                            </a>
+                          )}
+                          <div className="file-card-row">
+                            <FileIcon size={18} color={IC.blue} />
+                            <div className="file-card-info">
+                              <span className="file-card-name" title={f.name}>{f.name}</span>
+                              <span className="file-card-size">{formatBytes(f.size)}</span>
+                            </div>
+                          </div>
+                          <div className="file-card-actions">
+                            <a className="file-card-btn" href={f.url} target="_blank" rel="noopener noreferrer">
+                              <ExternalLink size={13} /> Open
+                            </a>
+                            {canShow && (
+                              <button
+                                type="button"
+                                className="file-card-btn primary"
+                                onClick={() => shareFileOnScreen(f)}
+                                disabled={sharingUrl === f.url}
+                              >
+                                {sharingUrl === f.url
+                                  ? <Loader2 size={13} className="spin" />
+                                  : <Presentation size={13} />} Share on screen
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        <div className="time">
+                          {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </div>
+                      </div>
+                    );
+                  }
+
                   return (
                     <div key={msg.id} className={`msg-wrapper ${isMe ? 'outgoing' : 'incoming'}`}>
                       {!isMe && participants.length > 2 && (
@@ -2176,10 +2393,30 @@ const TutorSession = () => {
               </div>
 
               {chatError && <div className="chat-error">{chatError}</div>}
+              {chatUploading && (
+                <div className="chat-uploading"><Loader2 size={13} className="spin ic-inline" /> Uploading file…</div>
+              )}
 
               <form onSubmit={sendMessage} className="chat-input-area">
                 <button type="button" className="emoji-btn" onClick={() => setShowEmojiPicker(!showEmojiPicker)}>
                   <Smile size={20} color={IC.amber} />
+                </button>
+                <input
+                  ref={chatFileInputRef}
+                  type="file"
+                  accept={ACCEPT_CHAT_FILES}
+                  onChange={handleChatFilePicked}
+                  style={{ display: 'none' }}
+                />
+                <button
+                  type="button"
+                  className="emoji-btn"
+                  onClick={() => chatFileInputRef.current?.click()}
+                  disabled={chatUploading}
+                  title={`Send a file (PDF, image, Word, PowerPoint, Excel, up to ${MAX_CHAT_FILE_MB} MB)`}
+                  aria-label="Attach a file"
+                >
+                  <Paperclip size={20} color={IC.cyan} />
                 </button>
                 {showEmojiPicker && (
                   <div className="emoji-picker" ref={emojiPickerRef}>

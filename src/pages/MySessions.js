@@ -3,7 +3,239 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authService } from '../services/authService';
 import { API_BASE_URL } from '../services/api';
+import {
+  ClipboardList,
+  Plus,
+  Calendar,
+  CalendarDays,
+  CalendarClock,
+  CalendarX,
+  Clock,
+  Timer,
+  CheckCircle,
+  XCircle,
+  GraduationCap,
+  Award,
+  BookOpen,
+  Users,
+  Star,
+  Video,
+  RefreshCw,
+  ChevronDown,
+  ChevronUp,
+  AlertTriangle,
+  Info,
+  Bell,
+  X
+} from 'lucide-react';
 import './MySessions.css';
+
+// ============================================
+// FORMAT HELPERS (pure, defined outside component)
+// ============================================
+const formatDate = (dateString) => {
+  if (!dateString) return 'TBD';
+  const date = new Date(dateString);
+  if (isNaN(date.getTime())) return 'TBD';
+  return date.toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric'
+  });
+};
+
+const formatTime = (dateString) => {
+  if (!dateString) return 'TBD';
+  const date = new Date(dateString);
+  if (isNaN(date.getTime())) return 'TBD';
+  return date.toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+};
+
+const formatDuration = (minutes) => {
+  if (!minutes) return 'N/A';
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+  if (remainingMinutes === 0) return `${hours}h`;
+  return `${hours}h ${remainingMinutes}min`;
+};
+
+// ============================================
+// ✅ CUSTOM POPUP COMPONENT
+// (moved outside MySessions so inputs don't lose focus on re-render)
+// ============================================
+const CustomPopup = ({ isOpen, onClose, title, message, type = 'info', onConfirm, confirmText = 'OK', showCancel = false }) => {
+  if (!isOpen) return null;
+
+  const getIcon = () => {
+    switch (type) {
+      case 'success':
+        return <CheckCircle size={48} />;
+      case 'error':
+        return <XCircle size={48} />;
+      case 'warning':
+        return <AlertTriangle size={48} />;
+      default:
+        return <Info size={48} />;
+    }
+  };
+
+  const getIconClass = () => {
+    switch (type) {
+      case 'success':
+        return 'text-green';
+      case 'error':
+        return 'text-red';
+      case 'warning':
+        return 'text-yellow';
+      default:
+        return 'text-indigo';
+    }
+  };
+
+  const getColor = () => {
+    switch (type) {
+      case 'success':
+        return '#10b981';
+      case 'error':
+        return '#ef4444';
+      case 'warning':
+        return '#f59e0b';
+      default:
+        return '#4f46e5';
+    }
+  };
+
+  return (
+    <div className="popup-overlay" onClick={onClose}>
+      <div className="popup-modal" onClick={(e) => e.stopPropagation()}>
+        <div className={`popup-icon ${getIconClass()}`}>{getIcon()}</div>
+        <h3 className="popup-title">{title}</h3>
+        <p className="popup-message">{message}</p>
+        <div className="popup-actions">
+          {showCancel && (
+            <button className="popup-btn cancel-btn" onClick={onClose}>
+              Cancel
+            </button>
+          )}
+          <button className="popup-btn proceed-btn" onClick={onConfirm || onClose} style={{ background: getColor() }}>
+            {confirmText}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ============================================
+// ✅ CANCEL CONFIRMATION POPUP
+// ============================================
+const CancelConfirmationPopup = ({ isOpen, onClose, onConfirm, session, loading }) => {
+  if (!isOpen || !session) return null;
+
+  return (
+    <div className="popup-overlay" onClick={onClose}>
+      <div className="popup-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="popup-icon text-red">
+          <AlertTriangle size={48} />
+        </div>
+        <h3 className="popup-title">Cancel Session</h3>
+        <p className="popup-message">
+          Are you sure you want to cancel your session with <strong>{session.tutor?.name || 'Tutor'}</strong> on <strong>{session.dateFormatted}</strong>?
+          <br /><br />
+          This action cannot be undone.
+        </p>
+        <div className="popup-actions">
+          <button className="popup-btn cancel-btn" onClick={onClose} disabled={loading}>
+            Keep Session
+          </button>
+          <button className="popup-btn proceed-btn" onClick={onConfirm} disabled={loading} style={{ background: '#ef4444' }}>
+            {loading ? 'Cancelling...' : 'Yes, Cancel Session'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ============================================
+// ✅ RESCHEDULE POPUP
+// ============================================
+const ReschedulePopup = ({ isOpen, onClose, onConfirm, session, date, setDate, duration, setDuration, topic, setTopic, loading }) => {
+  if (!isOpen || !session) return null;
+
+  return (
+    <div className="popup-overlay" onClick={onClose}>
+      <div className="popup-modal reschedule-modal" onClick={(e) => e.stopPropagation()}>
+        <button className="popup-close" onClick={onClose} aria-label="Close">
+          <X size={22} />
+        </button>
+        <div className="popup-icon text-indigo">
+          <RefreshCw size={48} />
+        </div>
+        <h3 className="popup-title">Reschedule Session</h3>
+        <p className="popup-message">
+          Reschedule your session with <strong>{session.tutor?.name || 'Tutor'}</strong>
+        </p>
+
+        <div className="reschedule-form">
+          <div className="form-group">
+            <label>
+              <CalendarDays size={14} className="text-blue" /> New Date & Time
+            </label>
+            <input
+              type="datetime-local"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              min={new Date(Date.now() + 3600000).toISOString().slice(0, 16)}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label>
+              <Timer size={14} className="text-yellow" /> Duration
+            </label>
+            <select
+              value={duration}
+              onChange={(e) => setDuration(parseInt(e.target.value))}
+            >
+              <option value={30}>30 minutes</option>
+              <option value={60}>60 minutes</option>
+              <option value={90}>90 minutes</option>
+              <option value={120}>120 minutes</option>
+            </select>
+          </div>
+
+          <div className="form-group">
+            <label>
+              <BookOpen size={14} className="text-purple" /> Topic
+            </label>
+            <input
+              type="text"
+              value={topic}
+              onChange={(e) => setTopic(e.target.value)}
+              placeholder="Enter topic..."
+            />
+          </div>
+        </div>
+
+        <div className="popup-actions">
+          <button className="popup-btn cancel-btn" onClick={onClose} disabled={loading}>
+            Cancel
+          </button>
+          <button className="popup-btn proceed-btn" onClick={onConfirm} disabled={loading || !date} style={{ background: '#4f46e5' }}>
+            {loading ? 'Rescheduling...' : 'Confirm Reschedule'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 const MySessions = () => {
   const navigate = useNavigate();
@@ -50,6 +282,7 @@ const MySessions = () => {
     };
 
     fetchUserAndSessions();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navigate]);
 
   // ============================================
@@ -130,9 +363,6 @@ const MySessions = () => {
             }
 
             // ✅ FIX: Always derive status from dates (except cancelled/completed).
-            // Previously only 'upcoming'/'active' were recomputed, so sessions
-            // with backend status like 'scheduled'/'confirmed' never got
-            // reclassified and matched no Join condition in the UI.
             const now = new Date();
             const startTime = session.date ? new Date(session.date) : null;
             const endTime = session.end_time
@@ -201,7 +431,7 @@ const MySessions = () => {
   // ✅ RENDER TUTOR AVATAR - SAME AS TUTORS PAGE
   // ============================================
   const renderTutorAvatar = (tutor) => {
-    if (!tutor) return '🧑‍🏫';
+    if (!tutor) return <GraduationCap size={28} className="text-indigo" />;
 
     const photoUrl = tutor.avatar || tutor.profileImage;
 
@@ -286,39 +516,8 @@ const MySessions = () => {
   };
 
   // ============================================
-  // FORMAT HELPERS
+  // STATUS HELPERS
   // ============================================
-  const formatDate = (dateString) => {
-    if (!dateString) return 'TBD';
-    const date = new Date(dateString);
-    if (isNaN(date.getTime())) return 'TBD';
-    return date.toLocaleDateString('en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric'
-    });
-  };
-
-  const formatTime = (dateString) => {
-    if (!dateString) return 'TBD';
-    const date = new Date(dateString);
-    if (isNaN(date.getTime())) return 'TBD';
-    return date.toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  };
-
-  const formatDuration = (minutes) => {
-    if (!minutes) return 'N/A';
-    if (minutes < 60) return `${minutes} min`;
-    const hours = Math.floor(minutes / 60);
-    const remainingMinutes = minutes % 60;
-    if (remainingMinutes === 0) return `${hours}h`;
-    return `${hours}h ${remainingMinutes}min`;
-  };
-
   const getStatusColor = (status) => {
     switch (status) {
       case 'upcoming':
@@ -350,10 +549,8 @@ const MySessions = () => {
   };
 
   // ============================================
-  // ✅ FIX: JOINABILITY HELPER
+  // ✅ JOINABILITY HELPER
   // A session is joinable from 10 min before start until its end time.
-  // This replaces the old `status === 'upcoming'` gate that hid the
-  // Join button on sessions that were already in progress.
   // ============================================
   const isJoinable = (session) => {
     if (!session) return false;
@@ -383,7 +580,7 @@ const MySessions = () => {
   };
 
   const showErrorPopupMessage = (message) => {
-    setPopupTitle('❌ Error');
+    setPopupTitle('Error');
     setPopupMessage(message);
     setPopupType('error');
     setShowErrorPopup(true);
@@ -423,7 +620,7 @@ const MySessions = () => {
 
         setShowCancelPopup(false);
         setSessionToCancel(null);
-        showSuccessPopupMessage('✅ Session Cancelled', 'Your session has been cancelled successfully.');
+        showSuccessPopupMessage('Session Cancelled', 'Your session has been cancelled successfully.');
 
         setTimeout(() => {
           fetchUserSessions();
@@ -497,7 +694,7 @@ const MySessions = () => {
       if (bookResponse.ok) {
         setShowReschedulePopup(false);
         setSessionToReschedule(null);
-        showSuccessPopupMessage('✅ Session Rescheduled', 'Your session has been rescheduled successfully!');
+        showSuccessPopupMessage('Session Rescheduled', 'Your session has been rescheduled successfully!');
 
         setTimeout(() => {
           fetchUserSessions();
@@ -521,7 +718,7 @@ const MySessions = () => {
     setExpandedSession(expandedSession === session.id ? null : session.id);
   };
 
-  // ✅ FIX: Pass sessionId in navigate state so TutorSession can read it
+  // ✅ Pass sessionId in navigate state so TutorSession can read it
   const handleJoinSession = (session) => {
     if (session.meetingLink) {
       window.open(session.meetingLink, '_blank');
@@ -547,7 +744,7 @@ const MySessions = () => {
 
   const getFilteredSessions = () => {
     if (filterStatus === 'all') return sessions;
-    // ✅ FIX: 'upcoming' filter should include ongoing sessions
+    // 'upcoming' filter includes ongoing sessions
     if (filterStatus === 'upcoming') {
       return sessions.filter(s => s.status === 'upcoming' || s.status === 'ongoing');
     }
@@ -558,153 +755,6 @@ const MySessions = () => {
   const upcomingSessions = sessions.filter(s => s.status === 'upcoming' || s.status === 'ongoing');
   const completedSessions = sessions.filter(s => s.status === 'completed');
   const cancelledSessions = sessions.filter(s => s.status === 'cancelled');
-
-  // ============================================
-  // ✅ CUSTOM POPUP COMPONENT
-  // ============================================
-  const CustomPopup = ({ isOpen, onClose, title, message, type = 'info', onConfirm, confirmText = 'OK', showCancel = false }) => {
-    if (!isOpen) return null;
-
-    const getIcon = () => {
-      switch (type) {
-        case 'success':
-          return '✅';
-        case 'error':
-          return '❌';
-        case 'warning':
-          return '⚠️';
-        default:
-          return 'ℹ️';
-      }
-    };
-
-    const getColor = () => {
-      switch (type) {
-        case 'success':
-          return '#34d399';
-        case 'error':
-          return '#ef4444';
-        case 'warning':
-          return '#f59e0b';
-        default:
-          return '#4f46e5';
-      }
-    };
-
-    return (
-      <div className="popup-overlay" onClick={onClose}>
-        <div className="popup-modal" onClick={(e) => e.stopPropagation()}>
-          <div className="popup-icon" style={{ color: getColor() }}>{getIcon()}</div>
-          <h3 className="popup-title">{title}</h3>
-          <p className="popup-message">{message}</p>
-          <div className="popup-actions">
-            {showCancel && (
-              <button className="popup-btn cancel-btn" onClick={onClose}>
-                Cancel
-              </button>
-            )}
-            <button className="popup-btn proceed-btn" onClick={onConfirm || onClose} style={{ background: getColor() }}>
-              {confirmText}
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  };
-
-  // ============================================
-  // ✅ CANCEL CONFIRMATION POPUP
-  // ============================================
-  const CancelConfirmationPopup = ({ isOpen, onClose, onConfirm, session, loading }) => {
-    if (!isOpen || !session) return null;
-
-    return (
-      <div className="popup-overlay" onClick={onClose}>
-        <div className="popup-modal" onClick={(e) => e.stopPropagation()}>
-          <div className="popup-icon" style={{ color: '#ef4444' }}>⚠️</div>
-          <h3 className="popup-title">Cancel Session</h3>
-          <p className="popup-message">
-            Are you sure you want to cancel your session with <strong>{session.tutor?.name || 'Tutor'}</strong> on <strong>{session.dateFormatted}</strong>?
-            <br /><br />
-            This action cannot be undone.
-          </p>
-          <div className="popup-actions">
-            <button className="popup-btn cancel-btn" onClick={onClose} disabled={loading}>
-              Keep Session
-            </button>
-            <button className="popup-btn proceed-btn" onClick={onConfirm} disabled={loading} style={{ background: '#ef4444' }}>
-              {loading ? 'Cancelling...' : 'Yes, Cancel Session'}
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  };
-
-  // ============================================
-  // ✅ RESCHEDULE POPUP
-  // ============================================
-  const ReschedulePopup = ({ isOpen, onClose, onConfirm, session, date, setDate, duration, setDuration, topic, setTopic, loading }) => {
-    if (!isOpen || !session) return null;
-
-    return (
-      <div className="popup-overlay" onClick={onClose}>
-        <div className="popup-modal reschedule-modal" onClick={(e) => e.stopPropagation()}>
-          <button className="popup-close" onClick={onClose}>×</button>
-          <div className="popup-icon" style={{ color: '#4f46e5' }}>🔄</div>
-          <h3 className="popup-title">Reschedule Session</h3>
-          <p className="popup-message">
-            Reschedule your session with <strong>{session.tutor?.name || 'Tutor'}</strong>
-          </p>
-
-          <div className="reschedule-form">
-            <div className="form-group">
-              <label>📅 New Date & Time</label>
-              <input
-                type="datetime-local"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                min={new Date(Date.now() + 3600000).toISOString().slice(0, 16)}
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label>⏱️ Duration</label>
-              <select
-                value={duration}
-                onChange={(e) => setDuration(parseInt(e.target.value))}
-              >
-                <option value={30}>30 minutes</option>
-                <option value={60}>60 minutes</option>
-                <option value={90}>90 minutes</option>
-                <option value={120}>120 minutes</option>
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label>📖 Topic</label>
-              <input
-                type="text"
-                value={topic}
-                onChange={(e) => setTopic(e.target.value)}
-                placeholder="Enter topic..."
-              />
-            </div>
-          </div>
-
-          <div className="popup-actions">
-            <button className="popup-btn cancel-btn" onClick={onClose} disabled={loading}>
-              Cancel
-            </button>
-            <button className="popup-btn proceed-btn" onClick={onConfirm} disabled={loading || !date} style={{ background: '#4f46e5' }}>
-              {loading ? 'Rescheduling...' : 'Confirm Reschedule'}
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  };
 
   if (loading) {
     return (
@@ -781,7 +831,9 @@ const MySessions = () => {
           <div className="header-content">
             <div className="header-left">
               <h1 className="header-title">
-                <span className="title-icon">📋</span>
+                <span className="title-icon">
+                  <ClipboardList size={40} className="text-indigo" />
+                </span>
                 My Sessions
               </h1>
               <p className="header-subtitle">
@@ -797,7 +849,7 @@ const MySessions = () => {
                   className="book-new-btn"
                   onClick={handleRedirectToTutors}
                 >
-                  <span className="btn-icon">➕</span>
+                  <Plus size={18} />
                   Book New Session
                 </button>
               </div>
@@ -810,24 +862,32 @@ const MySessions = () => {
           <div className="sessions-stats">
             <div className="stat-item">
               <span className="stat-number">{upcomingSessions.length}</span>
-              <span className="stat-label">📅 Upcoming</span>
+              <span className="stat-label">
+                <CalendarClock size={14} className="text-blue" /> Upcoming
+              </span>
             </div>
             <div className="stat-divider"></div>
             <div className="stat-item">
               <span className="stat-number">{completedSessions.length}</span>
-              <span className="stat-label">✅ Completed</span>
+              <span className="stat-label">
+                <CheckCircle size={14} className="text-green" /> Completed
+              </span>
             </div>
             <div className="stat-divider"></div>
             <div className="stat-item">
               <span className="stat-number">{cancelledSessions.length}</span>
-              <span className="stat-label">❌ Cancelled</span>
+              <span className="stat-label">
+                <XCircle size={14} className="text-red" /> Cancelled
+              </span>
             </div>
             <div className="stat-divider"></div>
             <div className="stat-item">
               <span className="stat-number">
                 {sessions.reduce((acc, s) => acc + (s.duration || 0), 0)}min
               </span>
-              <span className="stat-label">⏱️ Total Time</span>
+              <span className="stat-label">
+                <Timer size={14} className="text-yellow" /> Total Time
+              </span>
             </div>
           </div>
         )}
@@ -867,7 +927,9 @@ const MySessions = () => {
         {/* Session List */}
         {sessions.length === 0 ? (
           <div className="empty-state">
-            <div className="empty-icon">📅</div>
+            <div className="empty-icon">
+              <CalendarX size={64} className="text-indigo" />
+            </div>
             <h3>No Sessions Booked Yet</h3>
             <p>
               You haven't booked any tutoring sessions. Browse our expert tutors and
@@ -900,27 +962,25 @@ const MySessions = () => {
                     <h3 className="session-title">{session.topic || 'Tutoring Session'}</h3>
                     <div className="session-meta">
                       <span className="session-tutor">
-                        <span className="meta-icon">👨‍🏫</span>
+                        <GraduationCap size={14} className="meta-icon text-purple" />
                         {session.tutor?.name || 'Tutor'}
                       </span>
                       <span className="session-date">
-                        <span className="meta-icon">📅</span>
+                        <Calendar size={14} className="meta-icon text-blue" />
                         {session.dateFormatted}
                       </span>
                       <span className="session-time">
-                        <span className="meta-icon">⏰</span>
+                        <Clock size={14} className="meta-icon text-teal" />
                         {session.timeFormatted}
                       </span>
                       <span className="session-duration">
-                        <span className="meta-icon">⏱️</span>
+                        <Timer size={14} className="meta-icon text-yellow" />
                         {session.durationFormatted}
                       </span>
                     </div>
                   </div>
 
                   <div className="session-actions-preview">
-                    {/* ✅ FIX: Show Join whenever the session is joinable,
-                        not only when status === 'upcoming'. */}
                     {isJoinable(session) && (
                       <button
                         className="session-action-btn join-btn"
@@ -929,11 +989,13 @@ const MySessions = () => {
                           handleJoinSession(session);
                         }}
                       >
-                        Join
+                        <Video size={14} /> Join
                       </button>
                     )}
-                    <button className="expand-btn">
-                      {expandedSession === session.id ? '▲' : '▼'}
+                    <button className="expand-btn" aria-label="Toggle details">
+                      {expandedSession === session.id
+                        ? <ChevronUp size={18} />
+                        : <ChevronDown size={18} />}
                     </button>
                   </div>
                 </div>
@@ -944,14 +1006,18 @@ const MySessions = () => {
                     <div className="details-grid">
                       {/* Tutor Info with Avatar */}
                       <div className="detail-section tutor-info">
-                        <h4>👨‍🏫 Tutor Information</h4>
+                        <h4>
+                          <GraduationCap size={16} className="text-purple" /> Tutor Information
+                        </h4>
                         <div className="tutor-detail-card">
                           <div className="tutor-avatar">
                             {renderTutorAvatar(session.tutor)}
                           </div>
                           <div className="tutor-detail-info">
                             <span className="tutor-detail-name">{session.tutor?.name || 'Tutor'}</span>
-                            <span className="tutor-detail-tier">🏅 {session.tutor?.tier || 'Gold'}</span>
+                            <span className="tutor-detail-tier">
+                              <Award size={14} className="text-yellow" /> {session.tutor?.tier || 'Gold'}
+                            </span>
                             {session.tutor?.subjects && (
                               <div className="tutor-detail-subjects">
                                 {session.tutor.subjects.map((subject, idx) => (
@@ -968,33 +1034,47 @@ const MySessions = () => {
 
                       {/* Session Details */}
                       <div className="detail-section session-info-detail">
-                        <h4>📋 Session Details</h4>
+                        <h4>
+                          <ClipboardList size={16} className="text-blue" /> Session Details
+                        </h4>
                         <div className="session-detail-items">
                           <div className="detail-item">
-                            <span className="detail-label">Topic:</span>
+                            <span className="detail-label">
+                              <BookOpen size={12} className="text-purple" /> Topic
+                            </span>
                             <span className="detail-value">{session.topic || 'General Tutoring'}</span>
                           </div>
                           <div className="detail-item">
-                            <span className="detail-label">Date:</span>
+                            <span className="detail-label">
+                              <Calendar size={12} className="text-blue" /> Date
+                            </span>
                             <span className="detail-value">{session.dateFormatted}</span>
                           </div>
                           <div className="detail-item">
-                            <span className="detail-label">Time:</span>
+                            <span className="detail-label">
+                              <Clock size={12} className="text-teal" /> Time
+                            </span>
                             <span className="detail-value">{session.timeFormatted}</span>
                           </div>
                           <div className="detail-item">
-                            <span className="detail-label">Duration:</span>
+                            <span className="detail-label">
+                              <Timer size={12} className="text-yellow" /> Duration
+                            </span>
                             <span className="detail-value">{session.durationFormatted}</span>
                           </div>
                           {session.notes && (
                             <div className="detail-item full-width">
-                              <span className="detail-label">Notes:</span>
+                              <span className="detail-label">
+                                <Info size={12} className="text-indigo" /> Notes
+                              </span>
                               <span className="detail-value">{session.notes}</span>
                             </div>
                           )}
                           {session.meetingLink && (
                             <div className="detail-item full-width">
-                              <span className="detail-label">Meeting Link:</span>
+                              <span className="detail-label">
+                                <Video size={12} className="text-green" /> Meeting Link
+                              </span>
                               <span className="detail-value link-value">{session.meetingLink}</span>
                             </div>
                           )}
@@ -1003,8 +1083,6 @@ const MySessions = () => {
                     </div>
 
                     <div className="session-actions">
-                      {/* ✅ FIX: Show actions for upcoming AND ongoing sessions.
-                          Join itself is gated by isJoinable(). */}
                       {(session.status === 'upcoming' || session.status === 'ongoing') && (
                         <>
                           {isJoinable(session) && (
@@ -1012,7 +1090,7 @@ const MySessions = () => {
                               className="action-btn join-btn"
                               onClick={() => handleJoinSession(session)}
                             >
-                              <span className="btn-icon">▶️</span>
+                              <Video size={16} />
                               Join Session
                             </button>
                           )}
@@ -1020,14 +1098,14 @@ const MySessions = () => {
                             className="action-btn reschedule-btn"
                             onClick={() => handleRescheduleClick(session)}
                           >
-                            <span className="btn-icon">🔄</span>
+                            <RefreshCw size={16} />
                             Reschedule
                           </button>
                           <button
                             className="action-btn cancel-btn"
                             onClick={() => handleCancelClick(session)}
                           >
-                            <span className="btn-icon">❌</span>
+                            <XCircle size={16} />
                             Cancel
                           </button>
                         </>
@@ -1037,7 +1115,7 @@ const MySessions = () => {
                           className="action-btn review-btn"
                           onClick={() => navigate(`/session/${session.id}/review`)}
                         >
-                          <span className="btn-icon">⭐</span>
+                          <Star size={16} />
                           Review Session
                         </button>
                       )}
@@ -1053,21 +1131,21 @@ const MySessions = () => {
         {sessions.length > 0 && (
           <div className="quick-stats">
             <div className="quick-stat-card">
-              <span className="quick-stat-icon">⭐</span>
+              <Star size={28} className="quick-stat-icon text-yellow" />
               <div className="quick-stat-info">
                 <span className="quick-stat-number">{sessions.filter(s => s.status === 'completed').length}</span>
                 <span className="quick-stat-label">Completed Sessions</span>
               </div>
             </div>
             <div className="quick-stat-card">
-              <span className="quick-stat-icon">📚</span>
+              <Users size={28} className="quick-stat-icon text-purple" />
               <div className="quick-stat-info">
                 <span className="quick-stat-number">{new Set(sessions.map(s => s.tutor?.id)).size}</span>
                 <span className="quick-stat-label">Unique Tutors</span>
               </div>
             </div>
             <div className="quick-stat-card">
-              <span className="quick-stat-icon">⏱️</span>
+              <Timer size={28} className="quick-stat-icon text-teal" />
               <div className="quick-stat-info">
                 <span className="quick-stat-number">
                   {Math.round(sessions.reduce((acc, s) => acc + (s.duration || 0), 0) / 60)}
@@ -1084,7 +1162,9 @@ const MySessions = () => {
         <div className="popup-overlay">
           <div className="popup-backdrop" onClick={handleCancelPopup}></div>
           <div className="popup-card">
-            <div className="popup-icon">🔔</div>
+            <div className="popup-icon text-yellow">
+              <Bell size={48} />
+            </div>
             <h3 className="popup-title">No Sessions Booked</h3>
             <p className="popup-message">
               You haven't booked any tutoring sessions yet. You will be redirected to

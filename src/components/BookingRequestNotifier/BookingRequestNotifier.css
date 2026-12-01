@@ -1,0 +1,562 @@
+/* BookingRequestNotifier.css
+   Everything is scoped under .brn-root / .brn-* so nothing collides with other CSS.
+   Theme: follows [data-theme="light"], .light and .light-theme; dark otherwise
+   (or prefers-color-scheme when the app sets no theme at all). */
+
+.brn-root {
+  --brn-surface: #1b1d2a;
+  --brn-surface-2: #252838;
+  --brn-border: rgba(255, 255, 255, 0.10);
+  --brn-overlay: rgba(6, 8, 16, 0.72);
+  --brn-text: #f1f3fb;
+  --brn-text-2: #aab0c6;
+  --brn-accent: #7c83ff;
+  --brn-accept: #22c55e;
+  --brn-accept-text: #052e14;
+  --brn-decline: #ef4444;
+  --brn-decline-soft: rgba(239, 68, 68, 0.14);
+  --brn-view-soft: rgba(124, 131, 255, 0.16);
+  --brn-blue: #60a5fa;
+  --brn-amber: #fbbf24;
+  --brn-green: #34d399;
+  --brn-purple: #c084fc;
+  --brn-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  font-family: inherit;
+}
+
+[data-theme='light'] .brn-root,
+.light .brn-root,
+.light-theme .brn-root {
+  --brn-surface: #ffffff;
+  --brn-surface-2: #f2f4fa;
+  --brn-border: rgba(20, 24, 50, 0.12);
+  --brn-overlay: rgba(20, 24, 50, 0.45);
+  --brn-text: #161a2e;
+  --brn-text-2: #5a6280;
+  --brn-accent: #4f56e6;
+  --brn-accept: #16a34a;
+  --brn-accept-text: #ffffff;
+  --brn-decline: #dc2626;
+  --brn-decline-soft: rgba(220, 38, 38, 0.10);
+  --brn-view-soft: rgba(79, 86, 230, 0.10);
+  --brn-blue: #2563eb;
+  --brn-amber: #d97706;
+  --brn-green: #059669;
+  --brn-purple: #9333ea;
+  --brn-shadow: 0 24px 60px rgba(20, 24, 50, 0.25);
+}
+
+/* ---------- Bell ---------- */
+.brn-bell-wrap {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  right: calc(12px + env(safe-area-inset-right));
+  z-index: 9000;
+}
+
+.brn-bell {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--brn-border);
+  background: var(--brn-surface);
+  color: var(--brn-text);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.brn-bell.has-unread {
+  color: var(--brn-accent);
+  animation: brn-ring 2.4s ease-in-out infinite;
+}
+
+.brn-bell .brn-bell-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.brn-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--brn-decline);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 22px;
+  text-align: center;
+  border: 2px solid var(--brn-surface);
+  box-sizing: border-box;
+}
+
+/* ---------- Panel ---------- */
+.brn-panel {
+  position: absolute;
+  top: 56px;
+  right: 0;
+  width: min(380px, calc(100vw - 24px));
+  max-height: min(70vh, 520px);
+  display: flex;
+  flex-direction: column;
+  background: var(--brn-surface);
+  color: var(--brn-text);
+  border: 1px solid var(--brn-border);
+  border-radius: 16px;
+  box-shadow: var(--brn-shadow);
+  overflow: hidden;
+}
+
+.brn-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  font-weight: 700;
+  border-bottom: 1px solid var(--brn-border);
+}
+
+.brn-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.brn-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  min-height: 56px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.brn-row:hover,
+.brn-row:focus-visible {
+  background: var(--brn-surface-2);
+  outline: none;
+}
+
+.brn-row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+}
+
+.brn-row-text span {
+  color: var(--brn-text-2);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.brn-row-ago {
+  font-size: 12px;
+  color: var(--brn-text-2);
+  white-space: nowrap;
+}
+
+.brn-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 36px 16px;
+  color: var(--brn-text-2);
+}
+
+.brn-empty .brn-empty-icon {
+  width: 48px;
+  height: 48px;
+  opacity: 0.7;
+}
+
+.brn-empty p {
+  margin: 0;
+}
+
+/* ---------- Popup ---------- */
+.brn-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10001;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--brn-overlay);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  animation: brn-fade 0.18s ease-out;
+}
+
+.brn-dialog {
+  width: 100%;
+  max-width: 460px;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  box-sizing: border-box;
+  padding: 22px;
+  background: var(--brn-surface);
+  color: var(--brn-text);
+  border: 1px solid var(--brn-border);
+  border-radius: 20px;
+  box-shadow: var(--brn-shadow);
+  animation: brn-pop 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.brn-handle {
+  display: none;
+}
+
+.brn-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.brn-header-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.brn-header-text h2 {
+  margin: 2px 0 0;
+  font-size: 22px;
+  line-height: 1.2;
+  color: var(--brn-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.brn-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--brn-accent);
+}
+
+.brn-avatar {
+  flex: none;
+  width: 60px;
+  height: 60px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--brn-surface-2);
+  color: var(--brn-text-2);
+  border: 2px solid var(--brn-accent);
+}
+
+.brn-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.brn-avatar-sm {
+  width: 42px;
+  height: 42px;
+  border-width: 1px;
+  border-color: var(--brn-border);
+}
+
+/* Icon sizes live in CSS so they are never tiny */
+.brn-root .brn-icon-sm {
+  width: 16px;
+  height: 16px;
+}
+.brn-root .brn-icon-md {
+  width: 22px;
+  height: 22px;
+}
+.brn-root .brn-icon-lg {
+  width: 30px;
+  height: 30px;
+}
+
+.brn-icon-btn {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--brn-text-2);
+  cursor: pointer;
+}
+
+.brn-icon-btn:hover,
+.brn-icon-btn:focus-visible {
+  background: var(--brn-surface-2);
+  color: var(--brn-text);
+  outline: none;
+}
+
+.brn-details {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 4px 14px;
+  background: var(--brn-surface-2);
+  border-radius: 14px;
+}
+
+.brn-details li {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 12px 0;
+}
+
+.brn-details li + li {
+  border-top: 1px solid var(--brn-border);
+}
+
+.brn-root .brn-detail-icon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin-top: 1px;
+}
+
+.brn-c-blue {
+  color: var(--brn-blue);
+}
+.brn-c-amber {
+  color: var(--brn-amber);
+}
+.brn-c-green {
+  color: var(--brn-green);
+}
+.brn-c-purple {
+  color: var(--brn-purple);
+}
+
+.brn-details li > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.brn-label {
+  font-size: 12px;
+  color: var(--brn-text-2);
+}
+
+.brn-value {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--brn-text);
+  overflow-wrap: anywhere;
+}
+
+.brn-note {
+  font-weight: 400;
+  font-size: 15px;
+  white-space: pre-wrap;
+}
+
+.brn-queue {
+  margin-bottom: 12px;
+  font-size: 13px;
+  text-align: center;
+  color: var(--brn-text-2);
+}
+
+.brn-error {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: var(--brn-decline);
+  background: var(--brn-decline-soft);
+}
+
+.brn-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.brn-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 14px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.08s ease, filter 0.15s ease;
+}
+
+.brn-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.brn-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.brn-btn:focus-visible,
+.brn-bell:focus-visible {
+  outline: 3px solid var(--brn-accent);
+  outline-offset: 2px;
+}
+
+.brn-btn-accept {
+  grid-column: 1 / -1;
+  background: var(--brn-accept);
+  color: var(--brn-accept-text);
+}
+
+.brn-btn-decline {
+  background: var(--brn-decline-soft);
+  color: var(--brn-decline);
+}
+
+.brn-btn-view {
+  background: var(--brn-view-soft);
+  color: var(--brn-accent);
+}
+
+.brn-spin {
+  animation: brn-rotate 0.8s linear infinite;
+}
+
+/* ---------- Phones: bottom sheet ---------- */
+@media (max-width: 560px) {
+  .brn-overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .brn-dialog {
+    max-width: none;
+    max-height: 92vh;
+    max-height: 92dvh;
+    border-radius: 22px 22px 0 0;
+    border-bottom: 0;
+    padding: 12px 18px calc(20px + env(safe-area-inset-bottom));
+    animation: brn-slide 0.25s ease-out;
+  }
+
+  .brn-handle {
+    display: block;
+    width: 44px;
+    height: 5px;
+    margin: 0 auto 14px;
+    border-radius: 3px;
+    background: var(--brn-border);
+  }
+
+  .brn-header-text h2 {
+    font-size: 20px;
+  }
+}
+
+/* Short landscape phones */
+@media (max-height: 480px) {
+  .brn-actions {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+  .brn-btn-accept {
+    grid-column: auto;
+  }
+  .brn-btn {
+    min-height: 46px;
+    padding: 0 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brn-overlay,
+  .brn-dialog,
+  .brn-bell.has-unread {
+    animation: none;
+  }
+}
+
+@keyframes brn-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes brn-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes brn-slide {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes brn-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes brn-ring {
+  0%, 88%, 100% {
+    transform: rotate(0);
+  }
+  91% {
+    transform: rotate(14deg);
+  }
+  94% {
+    transform: rotate(-12deg);
+  }
+  97% {
+    transform: rotate(8deg);
+  }
+}

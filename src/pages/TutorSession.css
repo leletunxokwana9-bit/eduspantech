@@ -190,6 +190,7 @@
 
 .whiteboard-wrapper {
   flex: 1;
+  position: relative; /* keeps the slide nav and loading overlay inside the board */
   background: #ffffff;
   border-radius: 0 0 12px 12px;
   border: 1px solid var(--border-color);
@@ -444,8 +445,27 @@
   justify-content: center;
 }
 
+/* Bigger emoji + attach buttons */
+.chat-input-area .chat-icon-btn {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 12px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.chat-input-area .chat-icon-btn:hover { background: rgba(255, 255, 255, 0.1); }
+.chat-input-area .chat-icon-btn:disabled { opacity: 0.5; cursor: default; }
+
 .chat-input {
   flex: 1;
+  min-width: 0;
   padding: 8px 14px;
   border-radius: 20px;
   border: 1px solid var(--border-color);
@@ -487,7 +507,7 @@
   max-height: 200px;
   overflow-y: auto;
   z-index: 100;
-  box-shadow: 0 -5px 20px rgba(0,0,0,0.4);
+  box-shadow: 0 -5px 20px rgba(0, 0, 0, 0.4);
 }
 
 .emoji-grid {
@@ -512,6 +532,21 @@
 
 .emoji-item:hover {
   background: var(--bg-hover);
+}
+
+.chat-error {
+  margin: 0 10px 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(239, 68, 68, 0.15);
+  color: #fca5a5;
+  font-size: 12px;
+}
+
+.chat-uploading {
+  margin: 0 10px 6px;
+  font-size: 12px;
+  color: #94a3b8;
 }
 
 /* ===== WHATSAPP CHAT BUBBLES ===== */
@@ -582,6 +617,78 @@
   margin-top: 4px;
 }
 
+/* ===== CHAT FILE CARDS ===== */
+.file-card {
+  max-width: 240px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #e2e8f0;
+}
+
+.file-card-thumb {
+  width: 100%;
+  max-height: 140px;
+  object-fit: cover;
+  border-radius: 8px;
+  display: block;
+}
+
+.file-card-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.file-card-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.file-card-name {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-card-size {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.file-card-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.file-card-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.file-card-btn:hover { background: rgba(255, 255, 255, 0.16); }
+.file-card-btn.primary { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+.file-card-btn:disabled { opacity: 0.6; cursor: default; }
+
 /* ===== POPUPS ===== */
 .session-popup {
   position: fixed;
@@ -591,7 +698,7 @@
   border: 1px solid var(--border-color);
   padding: 12px 20px;
   border-radius: 8px;
-  box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
   font-size: 14px;
   z-index: 9999;
   animation: slideInRight 0.3s ease-out;
@@ -754,113 +861,93 @@ button svg { pointer-events: none; }
 @keyframes iconSpin { to { transform: rotate(360deg); } }
 
 /* ============================================
-   NEW: HAND-RAISE TOAST STACK (tutor UI)
+   HAND-RAISE POPUP (tutor UI only)
    ============================================ */
-.hand-raise-stack {
+.hand-modal-stack {
   position: fixed;
-  top: 84px;
-  right: 20px;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   gap: 10px;
-  z-index: 10000;
-  pointer-events: none;
-  max-width: 320px;
+  z-index: 2000;
+  width: min(440px, calc(100vw - 24px));
 }
 
-.hand-raise-toast {
+.hand-modal {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  background: rgba(30, 41, 59, 0.96);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(245, 158, 11, 0.45);
-  border-left: 4px solid #f59e0b;
-  border-radius: 12px;
-  padding: 10px 12px;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
-  color: #fff;
-  cursor: pointer;
-  pointer-events: auto;
-  animation: handRaiseSlideIn 0.35s ease-out;
-  position: relative;
-  overflow: hidden;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 14px 40px 14px 14px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #1e293b, #0f172a);
+  border: 1px solid rgba(251, 191, 36, 0.5);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45), 0 0 0 4px rgba(251, 191, 36, 0.12);
+  animation: handModalIn 0.35s cubic-bezier(0.2, 1.3, 0.4, 1);
 }
 
-.hand-raise-toast::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  height: 3px;
-  width: 100%;
-  background: #f59e0b;
-  animation: handRaiseTimerBar 6s linear forwards;
-}
-
-@keyframes handRaiseSlideIn {
-  from { transform: translateX(120%); opacity: 0; }
-  to { transform: translateX(0); opacity: 1; }
-}
-
-@keyframes handRaiseTimerBar {
-  from { width: 100%; }
-  to { width: 0%; }
-}
-
-.hand-raise-icon {
-  width: 34px;
-  height: 34px;
+.hand-modal-icon {
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
-  background: #f59e0b;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
+  background: linear-gradient(135deg, #f59e0b, #f97316);
   animation: handWave 1.2s ease-in-out infinite;
+  transform-origin: 70% 80%;
+}
+
+.hand-modal-text { display: flex; flex-direction: column; flex: 1; min-width: 120px; color: #fff; }
+.hand-modal-text strong { font-size: 15px; }
+.hand-modal-text span { font-size: 13px; color: #fbbf24; }
+.hand-modal-actions { display: flex; gap: 8px; }
+
+.hand-modal-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hand-modal-btn:hover { background: rgba(255, 255, 255, 0.16); }
+.hand-modal-btn.allow { background: #10b981; border-color: #10b981; color: #fff; }
+
+.hand-modal-x {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: none;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  padding: 4px;
+}
+
+@keyframes handModalIn {
+  from { opacity: 0; transform: translateY(-16px) scale(0.92); }
+  to { opacity: 1; transform: none; }
 }
 
 @keyframes handWave {
-  0%, 100% { transform: rotate(0deg); }
-  20% { transform: rotate(-14deg); }
-  40% { transform: rotate(12deg); }
-  60% { transform: rotate(-8deg); }
-  80% { transform: rotate(6deg); }
-}
-
-.hand-raise-body {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  flex: 1;
-}
-
-.hand-raise-name {
-  font-weight: 700;
-  font-size: 13px;
-  color: #fff;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.hand-raise-sub {
-  font-size: 11px;
-  color: #fbbf24;
-  font-weight: 500;
-}
-
-.hand-raise-close {
-  color: #94a3b8;
-  flex-shrink: 0;
-}
-
-.hand-raise-toast:hover .hand-raise-close {
-  color: #fff;
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-14deg); }
+  75% { transform: rotate(14deg); }
 }
 
 /* ============================================
-   NEW: PERMISSION MODAL (student UI)
+   PERMISSION MODAL (student UI)
    ============================================ */
 .permission-modal-backdrop {
   position: fixed;
@@ -891,13 +978,8 @@ button svg { pointer-events: none; }
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.permission-modal.granted {
-  border-top: 4px solid #10b981;
-}
-
-.permission-modal.revoked {
-  border-top: 4px solid #ef4444;
-}
+.permission-modal.granted { border-top: 4px solid #10b981; }
+.permission-modal.revoked { border-top: 4px solid #ef4444; }
 
 @keyframes modalPopIn {
   from { transform: scale(0.85); opacity: 0; }
@@ -914,13 +996,8 @@ button svg { pointer-events: none; }
   margin-bottom: 14px;
 }
 
-.permission-modal.granted .permission-icon {
-  background: rgba(16, 185, 129, 0.15);
-}
-
-.permission-modal.revoked .permission-icon {
-  background: rgba(239, 68, 68, 0.15);
-}
+.permission-modal.granted .permission-icon { background: rgba(16, 185, 129, 0.15); }
+.permission-modal.revoked .permission-icon { background: rgba(239, 68, 68, 0.15); }
 
 .permission-modal h3 {
   font-size: 19px;
@@ -949,12 +1026,10 @@ button svg { pointer-events: none; }
   transition: background 0.15s ease;
 }
 
-.permission-ok-btn:hover {
-  background: #4338ca;
-}
+.permission-ok-btn:hover { background: #4338ca; }
 
 /* ============================================
-   NEW: LEAVE CONFIRMATION MODAL
+   LEAVE CONFIRMATION MODAL
    ============================================ */
 .leave-confirm-backdrop {
   position: fixed;
@@ -1028,18 +1103,14 @@ button svg { pointer-events: none; }
   color: #e2e8f0;
 }
 
-.btn-cancel:hover {
-  background: rgba(255, 255, 255, 0.14);
-}
+.btn-cancel:hover { background: rgba(255, 255, 255, 0.14); }
 
 .btn-confirm-leave {
   background: #ef4444;
   color: #fff;
 }
 
-.btn-confirm-leave:hover {
-  filter: brightness(1.1);
-}
+.btn-confirm-leave:hover { filter: brightness(1.1); }
 
 /* ============================================
    WAITING ROOM - PROFESSIONAL DESIGN
@@ -1181,9 +1252,7 @@ button svg { pointer-events: none; }
   transition: background 0.15s ease;
 }
 
-.waiting-mute-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-}
+.waiting-mute-btn:hover { background: rgba(255, 255, 255, 0.1); }
 
 .waiting-main {
   display: flex;
@@ -1269,9 +1338,7 @@ button svg { pointer-events: none; }
   margin-right: 6px;
 }
 
-.waiting-tutor-name strong {
-  color: #fff;
-}
+.waiting-tutor-name strong { color: #fff; }
 
 .waiting-description {
   font-size: 14px;
@@ -1330,9 +1397,7 @@ button svg { pointer-events: none; }
   color: #cbd5e1;
 }
 
-.tip-icon {
-  flex-shrink: 0;
-}
+.tip-icon { flex-shrink: 0; }
 
 .waiting-footer {
   margin-top: 24px;
@@ -1353,9 +1418,7 @@ button svg { pointer-events: none; }
   transition: background 0.15s ease;
 }
 
-.waiting-leave-btn:hover {
-  background: rgba(239, 68, 68, 0.22);
-}
+.waiting-leave-btn:hover { background: rgba(239, 68, 68, 0.22); }
 
 .waiting-footer-note {
   font-size: 11px;
@@ -1475,6 +1538,16 @@ button svg { pointer-events: none; }
   object-fit: contain;
 }
 
+/* Shared image sits under the drawing canvas, so it must not catch pointer events */
+.shared-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+
 .laser-dot {
   position: absolute;
   width: 10px;
@@ -1524,117 +1597,4 @@ button svg { pointer-events: none; }
   margin-left: 4px;
 }
 
-.perm-btn.on {
-  background: rgba(16, 185, 129, 0.18);
-}
-/* Append to the end of TutorSession.css */
-
-.hand-modal-stack {
-  position: fixed; top: 76px; left: 50%; transform: translateX(-50%);
-  display: flex; flex-direction: column; gap: 10px; z-index: 2000;
-  width: min(440px, calc(100vw - 24px));
-}
-.hand-modal {
-  position: relative; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
-  padding: 14px 40px 14px 14px; border-radius: 16px;
-  background: linear-gradient(135deg, #1e293b, #0f172a);
-  border: 1px solid rgba(251, 191, 36, 0.5);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45), 0 0 0 4px rgba(251, 191, 36, 0.12);
-  animation: handModalIn 0.35s cubic-bezier(.2, 1.3, .4, 1);
-}
-.hand-modal-icon {
-  width: 48px; height: 48px; border-radius: 50%; flex-shrink: 0;
-  display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(135deg, #f59e0b, #f97316);
-  animation: handWave 1.2s ease-in-out infinite;
-  transform-origin: 70% 80%;
-}
-.hand-modal-text { display: flex; flex-direction: column; flex: 1; min-width: 120px; color: #fff; }
-.hand-modal-text strong { font-size: 15px; }
-.hand-modal-text span { font-size: 13px; color: #fbbf24; }
-.hand-modal-actions { display: flex; gap: 8px; }
-.hand-modal-btn {
-  display: inline-flex; align-items: center; gap: 5px; padding: 7px 12px;
-  border-radius: 8px; border: 1px solid rgba(255,255,255,.15);
-  background: rgba(255,255,255,.08); color: #e2e8f0; font-size: 12px; font-weight: 600; cursor: pointer;
-}
-.hand-modal-btn:hover { background: rgba(255,255,255,.16); }
-.hand-modal-btn.allow { background: #10b981; border-color: #10b981; color: #fff; }
-.hand-modal-x {
-  position: absolute; top: 8px; right: 8px; background: none; border: none;
-  color: #94a3b8; cursor: pointer; padding: 4px;
-}
-.chat-error {
-  margin: 0 10px 6px; padding: 6px 10px; border-radius: 8px;
-  background: rgba(239, 68, 68, 0.15); color: #fca5a5; font-size: 12px;
-}
-@keyframes handModalIn { from { opacity: 0; transform: translateY(-16px) scale(.92); } to { opacity: 1; transform: none; } }
-@keyframes handWave { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-14deg); } 75% { transform: rotate(14deg); } }
-
-/* Append to the end of TutorSession.css */
-
-.hand-modal-stack {
-  position: fixed; top: 76px; left: 50%; transform: translateX(-50%);
-  display: flex; flex-direction: column; gap: 10px; z-index: 2000;
-  width: min(440px, calc(100vw - 24px));
-}
-.hand-modal {
-  position: relative; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
-  padding: 14px 40px 14px 14px; border-radius: 16px;
-  background: linear-gradient(135deg, #1e293b, #0f172a);
-  border: 1px solid rgba(251, 191, 36, 0.5);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45), 0 0 0 4px rgba(251, 191, 36, 0.12);
-  animation: handModalIn 0.35s cubic-bezier(.2, 1.3, .4, 1);
-}
-.hand-modal-icon {
-  width: 48px; height: 48px; border-radius: 50%; flex-shrink: 0;
-  display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(135deg, #f59e0b, #f97316);
-  animation: handWave 1.2s ease-in-out infinite;
-  transform-origin: 70% 80%;
-}
-.hand-modal-text { display: flex; flex-direction: column; flex: 1; min-width: 120px; color: #fff; }
-.hand-modal-text strong { font-size: 15px; }
-.hand-modal-text span { font-size: 13px; color: #fbbf24; }
-.hand-modal-actions { display: flex; gap: 8px; }
-.hand-modal-btn {
-  display: inline-flex; align-items: center; gap: 5px; padding: 7px 12px;
-  border-radius: 8px; border: 1px solid rgba(255,255,255,.15);
-  background: rgba(255,255,255,.08); color: #e2e8f0; font-size: 12px; font-weight: 600; cursor: pointer;
-}
-.hand-modal-btn:hover { background: rgba(255,255,255,.16); }
-.hand-modal-btn.allow { background: #10b981; border-color: #10b981; color: #fff; }
-.hand-modal-x {
-  position: absolute; top: 8px; right: 8px; background: none; border: none;
-  color: #94a3b8; cursor: pointer; padding: 4px;
-}
-.chat-error {
-  margin: 0 10px 6px; padding: 6px 10px; border-radius: 8px;
-  background: rgba(239, 68, 68, 0.15); color: #fca5a5; font-size: 12px;
-}
-@keyframes handModalIn { from { opacity: 0; transform: translateY(-16px) scale(.92); } to { opacity: 1; transform: none; } }
-@keyframes handWave { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-14deg); } 75% { transform: rotate(14deg); } }
-
-/* ===== Chat file sharing ===== */
-.file-card {
-  max-width: 240px; padding: 10px; border-radius: 12px;
-  background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12);
-  display: flex; flex-direction: column; gap: 8px; color: #e2e8f0;
-}
-.file-card-thumb { width: 100%; max-height: 140px; object-fit: cover; border-radius: 8px; display: block; }
-.file-card-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.file-card-info { display: flex; flex-direction: column; min-width: 0; }
-.file-card-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.file-card-size { font-size: 11px; color: #94a3b8; }
-.file-card-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-.file-card-btn {
-  display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px;
-  border-radius: 8px; border: 1px solid rgba(255,255,255,.15);
-  background: rgba(255,255,255,.08); color: #e2e8f0; font-size: 12px; font-weight: 600;
-  cursor: pointer; text-decoration: none;
-}
-.file-card-btn:hover { background: rgba(255,255,255,.16); }
-.file-card-btn.primary { background: #4f46e5; border-color: #4f46e5; color: #fff; }
-.file-card-btn:disabled { opacity: .6; cursor: default; }
-.chat-uploading { margin: 0 10px 6px; font-size: 12px; color: #94a3b8; }
-.shared-image { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; user-select: none; }
+.perm-btn.on { background: rgba(16, 185, 129, 0.18); }

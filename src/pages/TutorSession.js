@@ -8,7 +8,7 @@ import {
   Volume2, VolumeX, Highlighter, Eraser, Undo2, Redo2, Trash2, Maximize2,
   Minimize2, Paperclip, FileText, ChevronLeft, ChevronRight, X, Smile, Send,
   GraduationCap, Presentation, LogOut, UserPlus, UserMinus, Loader2, MicOff,
-  Minus, ArrowUpRight, Square, Circle, Type, Crosshair, Download, Eye
+  Minus, ArrowUpRight, Square, Circle, Type, Crosshair, Download, Eye, ShieldCheck, ShieldOff
 } from 'lucide-react';
 import useWebRTC from '../hooks/useWebRTC';
 import { supabase } from '../services/supabaseClient';
@@ -33,18 +33,12 @@ const IC = {
 // ============================================
 // SLIDE SHARING CONFIG
 // ============================================
-// Use CDN to avoid Webpack "fake worker" issues.
-// NOTE: pdfjs-dist v4+ ships the worker as .mjs. If your version is v4 or newer,
-// change "pdf.worker.min.js" below to "pdf.worker.min.mjs".
 pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
 
 const SLIDES_BUCKET = 'session-slides';
 const MAX_PDF_MB = 25;
-const PDF_RENDER_WIDTH = 1600; // px the page is drawn at; CSS scales it to the stage
+const PDF_RENDER_WIDTH = 1600;
 
-// One shared AudioContext. Creating a new one for every beep (the old way)
-// leaks contexts; browsers cap how many can exist and every sound then fails
-// silently. The waiting-room beep alone made two per beep, every 3 seconds.
 let sharedAudioCtx = null;
 const getAudioCtx = () => {
   try {
@@ -56,12 +50,10 @@ const getAudioCtx = () => {
   } catch (e) { return null; }
 };
 
-// Browsers only allow audio after a user gesture: unlock on the first one.
 ['pointerdown', 'keydown', 'touchstart'].forEach((evt) =>
   window.addEventListener(evt, () => { getAudioCtx(); }, { once: true, passive: true })
 );
 
-// Short sine tone with a soft fade. `delay` is in seconds.
 const playTone = ({ freq, volume, duration, delay = 0, attack = 0.01 }) => {
   try {
     const ctx = getAudioCtx();
@@ -85,13 +77,16 @@ const SoundGenerator = {
   generateTypingSound: () => playTone({ freq: 800, volume: 0.08, duration: 0.04 }),
   generateMessageSound: () => playTone({ freq: 523, volume: 0.12, duration: 0.15 }),
   generateRaiseHandSound: () => playTone({ freq: 880, volume: 0.15, duration: 0.3 }),
+  generatePermissionSound: () => {
+    playTone({ freq: 660, volume: 0.1, duration: 0.12 });
+    playTone({ freq: 880, volume: 0.08, duration: 0.15, delay: 0.1 });
+  },
   playWaitingBeep: () => {
-    playTone({ freq: 587.33, volume: 0.05, duration: 0.26, attack: 0.06 }); // D5
-    playTone({ freq: 783.99, volume: 0.035, duration: 0.2, delay: 0.18, attack: 0.05 }); // G5
+    playTone({ freq: 587.33, volume: 0.05, duration: 0.26, attack: 0.06 });
+    playTone({ freq: 783.99, volume: 0.035, duration: 0.2, delay: 0.18, attack: 0.05 });
   }
 };
 
-// Chat emoji picker contents stay as real emojis: they are message content.
 const EMOJIS = ['😀','😁','😂','🤣','😃','😄','😅','😆','😉','😊','😋','😎','😍','🥰','😘','😗','😙','😚','🙂','🤗','🤩','🤔','🤨','😐','😑','😶','🙄','😏','😣','😥','😮','🤐','😯','😪','😫','😴','😌','😛','😜','😝','🤤','😒','😓','😔','😕','🙃','🤑','😲','☹️','🙁','😖','😞','😟','😤','😢','😭','😦','😧','😨','😩','🤯','😬','😰','😱','🥵','🥶','😳','🤪','😵','😡','😠','🤬','👍','👎','👊','✊','🤛','🤜','👏','🙌','👐','🤲','🤝','🙏','✌️','🤟','🤘','👌','🤌','🤞','🖕','🖐️','✋','👋','🤙','💪','🦾','🖖','👆','👇','👉','👈','🙋','🙇','💁','🙅','🙆','🙎','🙍','❤️','🧡','💛','💚','💙','💜','🖤','🤍','🤎','💔','❤️‍🔥','❤️‍🩹','💕','💞','💓','💗','💖','💘','💝','💟','📚','📖','📕','📗','📘','📙','📓','📒','📃','📜','📄','📰','📑','🔖','🏷️','💰','💵','💴','💶','💷','🪙','💳','🧾','💎','⚖️','🪝','🔧','🔩','⚙️','🗜️','⚗️','🧪','🧫','🧬','🔬','🔭','📡','💉','🩸','💊','🩹','🩺','🧴','🧵','🧶','🪡','🧥','🥼','🦺','👔','👕','👖','🧣','🧤','🧦','👗','👘','🥻','🩱','🩲','🩳','👙','👚','👛','👜','👝','🎒','👞','👟','🥾','🥿','👠','👡','🩰','👢','👑','👒','🎩','🎓','🧢','⛑️','📿','💄','💍'];
 
 // ============================================
@@ -121,15 +116,12 @@ const WaitingForTutor = ({ onLeave, tutorName, sessionTopic }) => {
 
   useEffect(() => {
     if (isMuted) return;
-
     const initialDelay = setTimeout(() => {
       SoundGenerator.playWaitingBeep();
     }, 1000);
-
     beepIntervalRef.current = setInterval(() => {
       SoundGenerator.playWaitingBeep();
     }, 3000);
-
     return () => {
       clearTimeout(initialDelay);
       clearInterval(beepIntervalRef.current);
@@ -313,8 +305,6 @@ const paintStroke = (ctx, stroke, cw, ch) => {
   ctx.restore();
 };
 
-// Board backgrounds (plain / graph paper / lined paper).
-// Spacing is relative to the board width so every screen shows the same grid.
 const bgCss = (bg, w) => {
   const width = w || 900;
   if (bg === 'grid') {
@@ -353,7 +343,6 @@ const drawBackground = (ctx, W, H, bg) => {
   }
 };
 
-// Strokes written by people other than the tutor live in a store keyed by page.
 const upsertStroke = (store, page, stroke) => {
   const list = store[page] || (store[page] = []);
   const i = list.findIndex((s) => s.id === stroke.id);
@@ -533,16 +522,15 @@ const TutorSession = () => {
   const [selectedColor, setSelectedColor] = useState('#1a1a2e');
   const [strokeWidth, setStrokeWidth] = useState(3);
 
-  // realtime collaboration state
-  const [allowedIds, setAllowedIds] = useState([]);        // students the tutor let draw
-  const [boardBg, setBoardBg] = useState('plain');         // plain | grid | lined
-  const [lasers, setLasers] = useState({});                // userId -> { x, y, color, name }
-  const [textDraft, setTextDraftState] = useState(null);   // { p, value, t0 }
+  const [allowedIds, setAllowedIds] = useState([]);
+  const [boardBg, setBoardBg] = useState('plain');
+  const [lasers, setLasers] = useState({});
+  const [textDraft, setTextDraftState] = useState(null);
 
   // ============================================
   // SLIDE SHARING STATE
   // ============================================
-  const [sharedDoc, setSharedDoc] = useState(null);      // { url, name, numPages }
+  const [sharedDoc, setSharedDoc] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [pdfDoc, setPdfDoc] = useState(null);
   const [pageAspect, setPageAspect] = useState(null);
@@ -560,7 +548,6 @@ const TutorSession = () => {
   const [typingUsers, setTypingUsers] = useState([]);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [isHandRaised, setIsHandRaised] = useState(false);
-  const [handRaiseNotification, setHandRaiseNotification] = useState(null);
   const [showChat, setShowChat] = useState(false);
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
   const [timeElapsed, setTimeElapsed] = useState(0);
@@ -568,6 +555,11 @@ const TutorSession = () => {
   const [isMuted, setIsMuted] = useState(false);
   const [sessionEnded, setSessionEnded] = useState(false);
   const [sessionStats, setSessionStats] = useState({ whiteboardActions: 0, messagesSent: 0, handRaises: 0, startTime: Date.now() });
+
+  // ===== NEW MODAL / POPUP STATES =====
+  const [handRaiseToasts, setHandRaiseToasts] = useState([]);     // tutor: stack of { id, name, time }
+  const [permissionModal, setPermissionModal] = useState(null);    // student: { type: 'granted' | 'revoked', name }
+  const [showLeaveConfirm, setShowLeaveConfirm] = useState(false); // leave confirmation modal
 
   const canvasRef = useRef(null);
   const ctxRef = useRef(null);
@@ -584,11 +576,10 @@ const TutorSession = () => {
   const containerRef = useRef(null);
   const textInputRef = useRef(null);
 
-  // drawing state lives in refs (fast, no stale closures)
-  const drawingDataRef = useRef([]);            // tutor strokes of the page being shown
-  const pageStrokesRef = useRef({});            // tutor: strokes saved per page
-  const peerInkRef = useRef({});                // page -> strokes written by students
-  const peerRedoRef = useRef([]);               // student: own undone strokes
+  const drawingDataRef = useRef([]);
+  const pageStrokesRef = useRef({});
+  const peerInkRef = useRef({});
+  const peerRedoRef = useRef([]);
   const redoRef = useRef([]);
   const isDrawingRef = useRef(false);
   const activeStrokeRef = useRef(null);
@@ -616,9 +607,8 @@ const TutorSession = () => {
     return colors[Math.abs(hash) % colors.length];
   };
 
-  // every student writes in their own colour so the tutor can see who wrote what
   const getAuthorColor = (id) => getSenderColor(String(id || ''));
-  const myInkColor = useMemo(() => getAuthorColor(userId || userName), [userId, userName]); // eslint-disable-line react-hooks/exhaustive-deps
+  const myInkColor = useMemo(() => getAuthorColor(userId || userName), [userId, userName]);
 
   const isTutor = userRole === 'tutor';
   const canDraw = isTutor || (userId != null && allowedIds.includes(userId));
@@ -653,17 +643,13 @@ const TutorSession = () => {
     redraw();
   }, [redraw]);
 
-  // repaint whenever the page changes (student ink is stored per page)
   useEffect(() => { redraw(); }, [currentPage, redraw]);
 
-  // keep the drawing canvas sharp and in step with the stage size
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
     const stageEl = canvas.parentElement;
 
-    // The drawing layer must be see-through or it hides the PDF underneath.
-    // An inline !important wins over any global "canvas { background }" rule.
     canvas.style.setProperty('background', 'transparent', 'important');
 
     const apply = () => {
@@ -682,7 +668,6 @@ const TutorSession = () => {
     return () => ro.disconnect();
   }, [sessionReady, redraw]);
 
-  // size of the area the stage has to fit in
   useEffect(() => {
     const el = wrapperRef.current;
     if (!el) return undefined;
@@ -693,7 +678,6 @@ const TutorSession = () => {
     return () => ro.disconnect();
   }, [sessionReady, isFullscreen]);
 
-  // With a PDF: a page-shaped stage that fits the area. Without: fill it.
   const stage = useMemo(() => {
     if (!sharedDoc || !pageAspect || !wrapSize.w || !wrapSize.h) {
       return { fit: false, w: '100%', h: '100%' };
@@ -736,10 +720,6 @@ const TutorSession = () => {
         const doc = await loadingTask.promise;
         if (cancelled) { doc.destroy(); return; }
 
-        // Read page 1's shape NOW so the stage can size itself.
-        // This is what breaks the deadlock: the render effect needs
-        // stagePixelWidth, which needs pageAspect, which used to be
-        // set only inside the render effect.
         const firstPage = await doc.getPage(1);
         const vp = firstPage.getViewport({ scale: 1 });
         if (cancelled) { doc.destroy(); return; }
@@ -755,12 +735,8 @@ const TutorSession = () => {
     };
 
     loadPdf();
-
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [sharedDoc?.url]);
-
 
   // ============================================
   // PDF: render current page
@@ -779,12 +755,8 @@ const TutorSession = () => {
         const base = page.getViewport({ scale: 1 });
         setPageAspect(base.width / base.height);
 
-        // Draw at a FIXED resolution. The canvas is stretched to the stage by
-        // CSS, so resizing the window or sidebar never triggers a re-render
-        // (re-renders racing each other is what left the slide blank on PC).
         const viewport = page.getViewport({ scale: PDF_RENDER_WIDTH / base.width });
 
-        // Cancel the previous render AND wait until it has really stopped.
         const prev = renderTaskRef.current;
         if (prev) {
           try { prev.cancel(); } catch (e) {}
@@ -819,16 +791,11 @@ const TutorSession = () => {
     };
 
     renderPage();
-
     return () => { cancelled = true; };
   }, [pdfDoc, currentPage]);
 
   // ============================================
-  // DRAWING (tutor + students the tutor allowed)
-  // Pointer events = mouse + touch + stylus.
-  // Tutor ink rides the existing whiteboard channel (unchanged).
-  // Student ink, laser, permissions and backgrounds ride the Supabase channel
-  // as small realtime messages.
+  // DRAWING
   // ============================================
   const getPoint = (e) => {
     const rect = canvasRef.current.getBoundingClientRect();
@@ -844,7 +811,6 @@ const TutorSession = () => {
     pendingPtsRef.current = [];
   };
 
-  // add a finished stroke (text) and share it
   const commitStroke = (stroke) => {
     if (isTutor) {
       drawingDataRef.current = [...drawingDataRef.current, stroke];
@@ -946,7 +912,6 @@ const TutorSession = () => {
 
     const now = Date.now();
     if (isTutor) {
-      // live feel: students see the stroke as it is written
       if (now - lastBroadcastRef.current > 120) {
         lastBroadcastRef.current = now;
         broadcastWBRef.current('draw', drawingDataRef.current);
@@ -1062,7 +1027,6 @@ const TutorSession = () => {
     sendChannel('board_bg', { bg });
   };
 
-  // Save what is on screen (slide or board + everyone's ink) as a PNG
   const exportPng = () => {
     const stageEl = canvasRef.current?.parentElement;
     if (!stageEl) return;
@@ -1083,7 +1047,6 @@ const TutorSession = () => {
       drawBackground(octx, W, H, boardBgRef.current);
     }
 
-    // ink goes on its own layer first so the eraser only cuts ink, not the slide
     const ink = document.createElement('canvas');
     ink.width = W; ink.height = H;
     const ictx = ink.getContext('2d');
@@ -1140,7 +1103,6 @@ const TutorSession = () => {
     });
   }, [userId]);
 
-  // tutor: tell a newcomer who may draw, the background, and everyone's ink
   const sendBoardState = useCallback(() => {
     if (userRole !== 'tutor') return;
     sendChannel('perm', { allowed: allowedRef.current });
@@ -1166,13 +1128,11 @@ const TutorSession = () => {
 
     setUploading(true);
     try {
-      // 1. make sure it really is a readable PDF and count the pages
       const bytes = new Uint8Array(await file.arrayBuffer());
       const probe = await pdfjsLib.getDocument({ data: bytes }).promise;
       const numPages = probe.numPages;
       probe.destroy();
 
-      // 2. upload via OUR BACKEND (service role bypasses Supabase RLS)
       const API_URL = process.env.REACT_APP_API_URL || 'https://eduspantech-backend.onrender.com/api';
       const formData = new FormData();
       formData.append('file', file);
@@ -1192,7 +1152,6 @@ const TutorSession = () => {
       const { url } = await uploadRes.json();
       if (!url) throw new Error('Backend did not return a file URL');
 
-      // 3. start from a clean page 1 and tell the students
       pageStrokesRef.current = {};
       peerInkRef.current = {};
       redoRef.current = [];
@@ -1226,7 +1185,6 @@ const TutorSession = () => {
     if (userRole !== 'tutor' || !doc) return;
     if (n < 1 || n > doc.numPages || n === currentPageRef.current) return;
 
-    // keep what was written on the page we are leaving
     pageStrokesRef.current[currentPageRef.current] = drawingDataRef.current;
 
     const strokes = pageStrokesRef.current[n] || [];
@@ -1252,7 +1210,6 @@ const TutorSession = () => {
     currentPageRef.current = 1;
   }, [userRole, setStrokes, clearWhiteboardRemote]);
 
-  // Left / Right arrows change slides (tutor, when not typing in chat)
   useEffect(() => {
     if (userRole !== 'tutor' || !sharedDoc) return undefined;
     const onKey = (e) => {
@@ -1265,8 +1222,6 @@ const TutorSession = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, [userRole, sharedDoc, goToPage]);
 
-  // when a new person joins, the tutor re-sends the slide, the board state
-  // (who may draw, background, student ink) and what is written on it
   useEffect(() => {
     if (userRole !== 'tutor') return;
     sendBoardState();
@@ -1303,8 +1258,11 @@ const TutorSession = () => {
         }
         if (newMsg.type === 'raise_hand' && userRole === 'tutor') {
           SoundGenerator.generateRaiseHandSound();
-          setHandRaiseNotification(`${newMsg.sender_name} raised their hand!`);
-          setTimeout(() => setHandRaiseNotification(null), 5000);
+          // NEW: stacked, auto-dismissing hand-raise toast (Google Meet style)
+          setHandRaiseToasts(prev => [
+            ...prev,
+            { id: `hr-${newMsg.id || Date.now()}-${Math.random().toString(36).slice(2, 5)}`, name: newMsg.sender_name, time: Date.now() }
+          ]);
         }
       })
       .on('broadcast', { event: 'typing' }, (payload) => {
@@ -1317,7 +1275,6 @@ const TutorSession = () => {
           setTypingUsers([]);
         }
       })
-      // ---- slide sharing ----
       .on('broadcast', { event: 'slide_state' }, ({ payload }) => {
         if (!payload || payload.senderId === userId) return;
         setSharedDoc(prev => {
@@ -1332,7 +1289,7 @@ const TutorSession = () => {
       })
       .on('broadcast', { event: 'slide_page' }, ({ payload }) => {
         if (userRole === 'tutor' || !payload) return;
-        drawingDataRef.current = [];   // clear old page ink right away
+        drawingDataRef.current = [];
         currentPageRef.current = payload.page || 1;
         redraw();
         setCurrentPage(payload.page || 1);
@@ -1347,18 +1304,15 @@ const TutorSession = () => {
         setCurrentPage(1);
       })
       .on('broadcast', { event: 'slides_request' }, () => {
-        // a student just arrived and asks what is being shown
         if (userRole !== 'tutor') return;
         sendBoardState();
         if (!sharedDocRef.current) return;
         sendSlideState(sharedDocRef.current, currentPageRef.current);
         broadcastWBRef.current('draw', drawingDataRef.current);
       })
-      // ---- realtime collaboration ----
       .on('broadcast', { event: 'ink_start' }, ({ payload }) => {
         const stroke = payload?.stroke;
         if (!stroke || stroke.authorId === userId) return;
-        // the tutor is the gatekeeper: ignore ink from anyone not allowed
         if (userRole === 'tutor' && !allowedRef.current.includes(stroke.authorId)) return;
         upsertStroke(peerInkRef.current, payload.page, stroke);
         redraw();
@@ -1398,8 +1352,18 @@ const TutorSession = () => {
       .on('broadcast', { event: 'perm' }, ({ payload }) => {
         if (userRole === 'tutor' || !payload) return;
         const next = Array.isArray(payload.allowed) ? payload.allowed : [];
+        const wasAllowed = allowedRef.current.includes(userId);
+        const nowAllowed = next.includes(userId);
         allowedRef.current = next;
         setAllowedIds(next);
+
+        // NEW: show the student a friendly permission modal
+        if (nowAllowed && !wasAllowed) {
+          SoundGenerator.generatePermissionSound();
+          setPermissionModal({ type: 'granted', name: userName });
+        } else if (!nowAllowed && wasAllowed) {
+          setPermissionModal({ type: 'revoked', name: userName });
+        }
       })
       .on('broadcast', { event: 'board_bg' }, ({ payload }) => {
         if (userRole === 'tutor' || !payload) return;
@@ -1434,6 +1398,23 @@ const TutorSession = () => {
     };
   }, [sessionId, userId, userRole, redraw, sendSlideState, sendBoardState]);
 
+  // ============================================
+  // AUTO-DISMISS HAND-RAISE TOASTS (6s) + PERMISSION MODAL (6s)
+  // ============================================
+  useEffect(() => {
+    if (!handRaiseToasts.length) return undefined;
+    const timers = handRaiseToasts.map(t => setTimeout(() => {
+      setHandRaiseToasts(prev => prev.filter(x => x.id !== t.id));
+    }, 6000));
+    return () => timers.forEach(clearTimeout);
+  }, [handRaiseToasts]);
+
+  useEffect(() => {
+    if (!permissionModal) return undefined;
+    const t = setTimeout(() => setPermissionModal(null), 6000);
+    return () => clearTimeout(t);
+  }, [permissionModal]);
+
   // if the tutor takes drawing away while a student is mid-stroke or typing
   useEffect(() => {
     if (canDraw) return;
@@ -1442,12 +1423,11 @@ const TutorSession = () => {
     setTextDraft(null);
   }, [canDraw]);
 
-  // focus the on-board text box shortly after it appears
   useEffect(() => {
     if (!textDraft) return undefined;
     const t = setTimeout(() => textInputRef.current?.focus(), 30);
     return () => clearTimeout(t);
-  }, [textDraft?.t0]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [textDraft?.t0]);
 
   // ============================================
   // TIMERS, EFFECTS
@@ -1479,8 +1459,6 @@ const TutorSession = () => {
   }, []);
   useEffect(() => { if (!isMobile) setShowChat(false); }, [isMobile]);
 
-  // The site navbar sits above this page, so "100vh" is taller than the space
-  // that is really left and the bottom of the stage got cut off. Measure it.
   useEffect(() => {
     const fit = () => {
       const el = containerRef.current;
@@ -1489,7 +1467,7 @@ const TutorSession = () => {
       setContainerH(Math.max(420, Math.floor(window.innerHeight - top)));
     };
     fit();
-    const t = setTimeout(fit, 300); // again once the navbar has settled
+    const t = setTimeout(fit, 300);
     window.addEventListener('resize', fit);
     return () => {
       clearTimeout(t);
@@ -1595,6 +1573,9 @@ const TutorSession = () => {
 
   const insertEmoji = (emoji) => { setNewMessage(prev => prev + emoji); setShowEmojiPicker(false); chatInputRef.current?.focus(); };
 
+  // ============================================
+  // LEAVE / END SESSION (with confirmation)
+  // ============================================
   const endSession = async () => {
     if (sessionEnded) return;
     const duration = Math.floor((Date.now() - sessionStats.startTime) / 1000);
@@ -1631,7 +1612,9 @@ const TutorSession = () => {
 
   const handleLeaveWaitingRoom = () => { leaveWebRTCSession(); navigate('/my-sessions'); };
 
-  // one toolbar button (icon turns white when the tool is active)
+  // ============================================
+  // RENDER HELPERS
+  // ============================================
   const renderTool = (tool, Icon, idle, title) => (
     <button
       key={tool}
@@ -1680,9 +1663,73 @@ const TutorSession = () => {
         </div>
       )}
 
-      {handRaiseNotification && (
-        <div className="hand-raise-popup">
-          <Hand size={18} className="ic-inline" /> {handRaiseNotification}
+      {/* ===== TUTOR: HAND-RAISE TOAST STACK (Google Meet style) ===== */}
+      {isTutor && handRaiseToasts.length > 0 && (
+        <div className="hand-raise-stack">
+          {handRaiseToasts.map(toast => (
+            <div
+              key={toast.id}
+              className="hand-raise-toast"
+              onClick={() => setHandRaiseToasts(prev => prev.filter(x => x.id !== toast.id))}
+              title="Click to dismiss"
+            >
+              <span className="hand-raise-icon"><Hand size={18} color="#fff" /></span>
+              <div className="hand-raise-body">
+                <span className="hand-raise-name">{toast.name}</span>
+                <span className="hand-raise-sub">raised a hand</span>
+              </div>
+              <X size={14} className="hand-raise-close" />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* ===== STUDENT: PERMISSION CHANGE MODAL ===== */}
+      {!isTutor && permissionModal && (
+        <div className="permission-modal-backdrop" onClick={() => setPermissionModal(null)}>
+          <div className={`permission-modal ${permissionModal.type}`} onClick={e => e.stopPropagation()}>
+            <div className="permission-icon">
+              {permissionModal.type === 'granted'
+                ? <ShieldCheck size={32} color={IC.green} />
+                : <ShieldOff size={32} color={IC.red} />}
+            </div>
+            <h3>
+              {permissionModal.type === 'granted' ? 'You can draw now!' : 'Write access removed'}
+            </h3>
+            <p>
+              {permissionModal.type === 'granted'
+                ? 'Your tutor gave you permission to write on the whiteboard. Try drawing something!'
+                : 'Your tutor set you to view-only. You can still watch and use chat.'}
+            </p>
+            <button className="permission-ok-btn" onClick={() => setPermissionModal(null)}>
+              Got it
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ===== LEAVE CONFIRMATION MODAL ===== */}
+      {showLeaveConfirm && (
+        <div className="leave-confirm-backdrop" onClick={() => setShowLeaveConfirm(false)}>
+          <div className="leave-confirm-modal" onClick={e => e.stopPropagation()}>
+            <div className="leave-confirm-icon">
+              <LogOut size={28} color={IC.red} />
+            </div>
+            <h3>Leave session?</h3>
+            <p>
+              {isTutor
+                ? 'Ending the session will disconnect all students. Are you sure?'
+                : 'You will leave the whiteboard and chat. You can rejoin later.'}
+            </p>
+            <div className="leave-confirm-actions">
+              <button className="btn-cancel" onClick={() => setShowLeaveConfirm(false)}>
+                Stay
+              </button>
+              <button className="btn-confirm-leave" onClick={() => { setShowLeaveConfirm(false); endSession(); }}>
+                Leave
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -1731,7 +1778,7 @@ const TutorSession = () => {
               <MessageCircle size={18} color={IC.violet} /> <span className="chat-badge">{messages.length}</span>
             </button>
           )}
-          <button className="btn-end" onClick={endSession} disabled={sessionEnded}>
+          <button className="btn-end" onClick={() => setShowLeaveConfirm(true)} disabled={sessionEnded}>
             <LogOut size={14} className="ic-inline" /> End Session
           </button>
         </div>
@@ -1761,7 +1808,6 @@ const TutorSession = () => {
             </div>
           </div>
 
-          
           <div className="whiteboard-area" style={{ height: '100%' }}>
             <div className="whiteboard-header">
               <h4>
@@ -1771,7 +1817,6 @@ const TutorSession = () => {
                   : <span style={{ fontSize: '11px', color: IC.red }}>(View Only)</span>)}
               </h4>
 
-              {/* ===== Slide sharing controls ===== */}
               <div className="slide-share-bar">
                 {isTutorUser && (
                   <>
@@ -1868,7 +1913,6 @@ const TutorSession = () => {
                   style={{ cursor: canDraw ? (currentTool === 'text' ? 'text' : 'crosshair') : 'default', background: 'transparent' }}
                 />
 
-                {/* live laser pointers (tutor and allowed students) */}
                 {Object.entries(lasers).map(([id, l]) => (
                   <div
                     key={id}
@@ -1884,7 +1928,6 @@ const TutorSession = () => {
                   </div>
                 ))}
 
-                {/* on-board text box */}
                 {textDraft && canDraw && (
                   <input
                     ref={textInputRef}
@@ -1941,7 +1984,7 @@ const TutorSession = () => {
                 <Hand size={17} color={IC.amber} fill={isHandRaised ? IC.amber : 'none'} />
               </button>
             )}
-            <button className="dock-btn leave-btn" onClick={endSession} disabled={sessionEnded} title="Leave Session">
+            <button className="dock-btn leave-btn" onClick={() => setShowLeaveConfirm(true)} disabled={sessionEnded} title="Leave Session">
               <LogOut size={17} color={IC.red} />
             </button>
           </div>

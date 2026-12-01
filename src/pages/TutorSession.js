@@ -2398,8 +2398,8 @@ const TutorSession = () => {
               )}
 
               <form onSubmit={sendMessage} className="chat-input-area">
-                <button type="button" className="emoji-btn" onClick={() => setShowEmojiPicker(!showEmojiPicker)}>
-                  <Smile size={20} color={IC.amber} />
+                <button type="button" className="emoji-btn chat-icon-btn" onClick={() => setShowEmojiPicker(!showEmojiPicker)} title="Emoji" aria-label="Emoji">
+                  <Smile size={26} color={IC.amber} />
                 </button>
                 <input
                   ref={chatFileInputRef}
@@ -2410,13 +2410,13 @@ const TutorSession = () => {
                 />
                 <button
                   type="button"
-                  className="emoji-btn"
+                  className="emoji-btn chat-icon-btn"
                   onClick={() => chatFileInputRef.current?.click()}
                   disabled={chatUploading}
                   title={`Send a file (PDF, image, Word, PowerPoint, Excel, up to ${MAX_CHAT_FILE_MB} MB)`}
                   aria-label="Attach a file"
                 >
-                  <Paperclip size={20} color={IC.cyan} />
+                  <Paperclip size={26} color={IC.cyan} />
                 </button>
                 {showEmojiPicker && (
                   <div className="emoji-picker" ref={emojiPickerRef}>

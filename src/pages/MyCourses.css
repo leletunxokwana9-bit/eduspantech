@@ -1,1290 +1,654 @@
-/* =====================================================================
-   src/pages/MySessions.css  — full replacement
-   - Every rule is scoped under .my-sessions-wrapper / .my-sessions-loading /
-     .my-sessions-error so it can't clash with TutorDashboard.css
-     (both define .tutor-avatar, .stat-label, .session-card, etc.)
-   - Dark + light theme driven by CSS variables.
-     Light mode activates with [data-theme="light"] on any ancestor
-     (same switch TutorDashboard.css uses), or a .light / .light-theme class.
-   - Lucide icon sizes are controlled here (CSS beats the size prop).
-   ===================================================================== */
 
-/* ===== THEME VARIABLES ===== */
-.my-sessions-wrapper,
-.my-sessions-loading,
-.my-sessions-error {
-  /* surfaces */
-  --ms-bg: #0a0e1a;
-  --ms-surface: #141b2d;
-  --ms-surface-2: rgba(255, 255, 255, 0.04);
-  --ms-surface-3: rgba(255, 255, 255, 0.08);
-  --ms-border: rgba(255, 255, 255, 0.08);
-  --ms-border-strong: rgba(255, 255, 255, 0.16);
-  --ms-overlay: rgba(0, 0, 0, 0.72);
-  --ms-input-bg: rgba(255, 255, 255, 0.05);
+/* =========================================
+   EDUSPANTECH - MISSION PAGE
+   Premium white education platform design
+========================================= */
 
-  /* text */
-  --ms-text: #ffffff;
-  --ms-text-2: #94a3b8;
-  --ms-text-3: #64748b;
-
-  /* brand */
-  --ms-accent: #4f46e5;
-  --ms-accent-2: #7c3aed;
-  --ms-accent-soft: rgba(79, 70, 229, 0.15);
-  --ms-gradient: linear-gradient(135deg, #4f46e5, #7c3aed);
-
-  /* icon palette */
-  --ms-blue: #3b82f6;
-  --ms-yellow: #f59e0b;
-  --ms-indigo: #818cf8;
-  --ms-green: #10b981;
-  --ms-teal: #14b8a6;
-  --ms-purple: #a855f7;
-  --ms-red: #ef4444;
-
-  /* misc */
-  --ms-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
-  --ms-shadow-lg: 0 30px 80px rgba(0, 0, 0, 0.6);
-  --ms-orb-opacity: 0.3;
-  color-scheme: dark;
-}
-
-[data-theme="light"] .my-sessions-wrapper,
-[data-theme="light"] .my-sessions-loading,
-[data-theme="light"] .my-sessions-error,
-.light .my-sessions-wrapper,
-.light .my-sessions-loading,
-.light .my-sessions-error,
-.light-theme .my-sessions-wrapper,
-.light-theme .my-sessions-loading,
-.light-theme .my-sessions-error {
-  --ms-bg: #f1f5f9;
-  --ms-surface: #ffffff;
-  --ms-surface-2: rgba(15, 23, 42, 0.04);
-  --ms-surface-3: rgba(15, 23, 42, 0.08);
-  --ms-border: rgba(15, 23, 42, 0.1);
-  --ms-border-strong: rgba(15, 23, 42, 0.2);
-  --ms-overlay: rgba(15, 23, 42, 0.5);
-  --ms-input-bg: #f8fafc;
-
-  --ms-text: #0f172a;
-  --ms-text-2: #475569;
-  --ms-text-3: #64748b;
-
-  --ms-accent-soft: rgba(79, 70, 229, 0.1);
-
-  --ms-blue: #2563eb;
-  --ms-yellow: #d97706;
-  --ms-indigo: #4f46e5;
-  --ms-green: #059669;
-  --ms-teal: #0d9488;
-  --ms-purple: #9333ea;
-  --ms-red: #dc2626;
-
-  --ms-shadow: 0 8px 30px rgba(15, 23, 42, 0.12);
-  --ms-shadow-lg: 0 30px 80px rgba(15, 23, 42, 0.25);
-  --ms-orb-opacity: 0.15;
-  color-scheme: light;
-}
-
-/* ===== ICON COLOUR HELPERS ===== */
-.my-sessions-wrapper .text-blue   { color: var(--ms-blue); }
-.my-sessions-wrapper .text-yellow { color: var(--ms-yellow); }
-.my-sessions-wrapper .text-indigo { color: var(--ms-indigo); }
-.my-sessions-wrapper .text-green  { color: var(--ms-green); }
-.my-sessions-wrapper .text-teal   { color: var(--ms-teal); }
-.my-sessions-wrapper .text-purple { color: var(--ms-purple); }
-.my-sessions-wrapper .text-red    { color: var(--ms-red); }
-
-.my-sessions-wrapper svg {
-  flex-shrink: 0;
-  stroke-width: 2.2;
-}
-
-/* =====================================================================
-   PAGE WRAPPER
-   ===================================================================== */
-.my-sessions-wrapper {
+.mission-page-container {
+  width: 100%;
+  max-width: 1200px;
   min-height: 100vh;
-  background: var(--ms-bg);
-  color: var(--ms-text);
+  margin: 0 auto;
+  padding: 72px 32px 100px;
   position: relative;
   overflow: hidden;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
-  padding-top: 80px;
+  background: #ffffff;
+  color: #17233c;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, Helvetica, Arial, sans-serif;
   box-sizing: border-box;
-  transition: background 0.3s ease, color 0.3s ease;
+  animation: missionFadeIn 0.45s ease-out;
 }
 
-.my-sessions-wrapper *,
-.my-sessions-wrapper *::before,
-.my-sessions-wrapper *::after {
+.mission-page-container *,
+.mission-page-container *::before,
+.mission-page-container *::after {
   box-sizing: border-box;
 }
 
-/* ===== BACKGROUND ORBS ===== */
-.my-sessions-wrapper .my-sessions-bg {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
+@keyframes missionFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-.my-sessions-wrapper .gradient-orb {
-  position: absolute;
+/* =========================================
+   LOADING AND ERROR
+========================================= */
+
+.mission-loading {
+  min-height: 65vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+  color: #64748b;
+  background: #ffffff;
+}
+
+.mission-loading p {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.mission-spinner {
+  width: 42px;
+  height: 42px;
+  border: 3px solid #e2e8f0;
+  border-top-color: #3157a4;
   border-radius: 50%;
-  filter: blur(80px);
-  opacity: var(--ms-orb-opacity);
+  animation: missionSpin 0.8s linear infinite;
 }
 
-.my-sessions-wrapper .orb-1 {
-  width: 400px;
-  height: 400px;
-  background: var(--ms-accent);
-  top: -100px;
-  left: -100px;
-  animation: msOrbFloat 15s ease-in-out infinite;
+@keyframes missionSpin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
-.my-sessions-wrapper .orb-2 {
-  width: 350px;
-  height: 350px;
-  background: var(--ms-accent-2);
-  bottom: -50px;
-  right: -50px;
-  animation: msOrbFloat 18s ease-in-out infinite reverse;
+.mission-error {
+  min-height: 60vh;
+  padding: 40px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: #ffffff;
+  color: #17233c;
 }
 
-.my-sessions-wrapper .orb-3 {
-  width: 250px;
-  height: 250px;
-  background: var(--ms-yellow);
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  animation: msOrbPulse 10s ease-in-out infinite;
-  opacity: 0.1;
+.mission-error h2 {
+  margin-bottom: 12px;
+  font-size: 26px;
 }
 
-@keyframes msOrbFloat {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  33%      { transform: translate(40px, -30px) scale(1.1); }
-  66%      { transform: translate(-30px, 20px) scale(0.9); }
+.mission-error p {
+  color: #64748b;
+  margin-bottom: 24px;
 }
 
-@keyframes msOrbPulse {
-  0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.1; }
-  50%      { transform: translate(-50%, -50%) scale(1.8); opacity: 0.05; }
+.mission-error button {
+  border: none;
+  border-radius: 8px;
+  background: #244b91;
+  color: #ffffff;
+  padding: 12px 24px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
-/* ===== MAIN CONTAINER ===== */
-.my-sessions-wrapper .my-sessions-container {
-  max-width: 1400px;
-  margin: 0 auto;
-  padding: 0 32px 60px;
+/* =========================================
+   HEADER
+========================================= */
+
+.mission-header {
+  max-width: 850px;
+  margin: 0 auto 64px;
+  text-align: center;
   position: relative;
   z-index: 1;
 }
 
-/* =====================================================================
-   HEADER
-   ===================================================================== */
-.my-sessions-wrapper .my-sessions-header {
-  margin-bottom: 32px;
-}
-
-.my-sessions-wrapper .header-content {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  gap: 16px;
-}
-
-.my-sessions-wrapper .header-left {
-  flex: 1;
-}
-
-.my-sessions-wrapper .header-title {
-  font-size: 42px;
-  font-weight: 700;
-  color: var(--ms-text);
-  letter-spacing: -0.5px;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin: 0 0 8px 0;
-}
-
-.my-sessions-wrapper .title-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.my-sessions-wrapper .title-icon svg {
-  width: 44px;
-  height: 44px;
-}
-
-.my-sessions-wrapper .header-subtitle {
-  font-size: 16px;
-  color: var(--ms-text-2);
-  margin: 0;
-}
-
-.my-sessions-wrapper .header-right {
-  display: flex;
-  align-items: center;
-}
-
-.my-sessions-wrapper .book-new-btn {
-  padding: 13px 28px;
-  background: var(--ms-gradient);
-  border: none;
-  border-radius: 12px;
-  color: #ffffff;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.my-sessions-wrapper .book-new-btn svg {
-  width: 22px;
-  height: 22px;
-}
-
-.my-sessions-wrapper .book-new-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 30px rgba(79, 70, 229, 0.35);
-}
-
-/* =====================================================================
-   STATS SUMMARY
-   ===================================================================== */
-.my-sessions-wrapper .sessions-stats {
-  display: flex;
-  gap: 32px;
-  padding: 22px 28px;
-  background: var(--ms-surface);
-  border-radius: 16px;
-  border: 1px solid var(--ms-border);
-  box-shadow: var(--ms-shadow);
-  margin-bottom: 24px;
-}
-
-.my-sessions-wrapper .stat-item {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.my-sessions-wrapper .stat-number {
-  font-size: 30px;
-  font-weight: 700;
-  color: var(--ms-text);
-  line-height: 1.1;
-}
-
-.my-sessions-wrapper .stat-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--ms-text-2);
-}
-
-.my-sessions-wrapper .stat-label svg {
-  width: 20px;
-  height: 20px;
-}
-
-.my-sessions-wrapper .stat-divider {
-  width: 1px;
-  background: var(--ms-border);
-}
-
-/* =====================================================================
-   FILTER BAR
-   ===================================================================== */
-.my-sessions-wrapper .filter-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 24px;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.my-sessions-wrapper .filter-buttons {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.my-sessions-wrapper .filter-btn {
-  padding: 9px 18px;
-  background: var(--ms-surface);
-  border: 1px solid var(--ms-border);
-  border-radius: 20px;
-  color: var(--ms-text-2);
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.25s ease;
-}
-
-.my-sessions-wrapper .filter-btn:hover {
-  background: var(--ms-surface-3);
-  color: var(--ms-text);
-}
-
-.my-sessions-wrapper .filter-btn.active {
-  background: var(--ms-accent);
-  border-color: var(--ms-accent);
-  color: #ffffff;
-}
-
-/* =====================================================================
-   SESSION LIST + CARDS
-   ===================================================================== */
-.my-sessions-wrapper .sessions-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.my-sessions-wrapper .session-card {
-  background: var(--ms-surface);
-  border-radius: 16px;
-  border: 1px solid var(--ms-border);
-  box-shadow: var(--ms-shadow);
-  overflow: hidden;
-  padding: 0;
-  transition: border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
-}
-
-.my-sessions-wrapper .session-card:hover {
-  border-color: var(--ms-accent);
-  transform: translateY(-2px);
-}
-
-.my-sessions-wrapper .session-card.expanded {
-  border-color: var(--ms-accent);
-  box-shadow: 0 0 30px rgba(79, 70, 229, 0.18);
-}
-
-.my-sessions-wrapper .session-card-header {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 18px;
-  margin: 0;
-  padding: 20px 24px;
-  cursor: pointer;
-  transition: background 0.25s ease;
-}
-
-.my-sessions-wrapper .session-card-header:hover {
-  background: var(--ms-surface-2);
-}
-
-/* ===== STATUS BADGE ===== */
-.my-sessions-wrapper .session-status-badge {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  min-width: 78px;
-}
-
-.my-sessions-wrapper .status-dot {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
+.mission-eyebrow,
+.section-label {
   display: inline-block;
-}
-
-.my-sessions-wrapper .status-dot.status-upcoming {
-  background: var(--ms-accent);
-  box-shadow: 0 0 12px rgba(79, 70, 229, 0.5);
-}
-
-.my-sessions-wrapper .status-dot.status-ongoing {
-  background: var(--ms-green);
-  box-shadow: 0 0 12px rgba(16, 185, 129, 0.5);
-  animation: msPulse 2s ease-in-out infinite;
-}
-
-.my-sessions-wrapper .status-dot.status-completed {
-  background: var(--ms-text-3);
-}
-
-.my-sessions-wrapper .status-dot.status-cancelled {
-  background: var(--ms-red);
-}
-
-@keyframes msPulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50%      { opacity: 0.5; transform: scale(0.8); }
-}
-
-.my-sessions-wrapper .status-label {
+  color: #3157a4;
   font-size: 11px;
-  font-weight: 700;
-  color: var(--ms-text-2);
+  font-weight: 750;
+  letter-spacing: 1.5px;
   text-transform: uppercase;
-  letter-spacing: 0.6px;
 }
 
-/* ===== SESSION INFO ===== */
-.my-sessions-wrapper .session-info {
-  flex: 1;
-  min-width: 0;
+.mission-eyebrow {
+  padding: 10px 17px;
+  background: #eff4fc;
+  border: 1px solid #dce7f8;
+  border-radius: 6px;
+  margin-bottom: 25px;
 }
 
-.my-sessions-wrapper .session-title {
-  font-size: 19px;
-  font-weight: 600;
-  color: var(--ms-text);
-  margin: 0 0 10px 0;
+.mission-header h1 {
+  max-width: 850px;
+  margin: 0 auto 22px;
+  color: #14213a;
+  font-size: clamp(36px, 5vw, 54px);
+  font-weight: 800;
+  line-height: 1.13;
+  letter-spacing: -1.8px;
 }
 
-.my-sessions-wrapper .session-meta {
-  display: flex;
-  gap: 8px 20px;
-  flex-wrap: wrap;
-  font-size: 14px;
-  color: var(--ms-text-2);
+.highlight-text {
+  color: #3157a4;
 }
 
-.my-sessions-wrapper .session-meta span {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.my-sessions-wrapper .session-meta svg,
-.my-sessions-wrapper .meta-icon {
-  width: 20px;
-  height: 20px;
-}
-
-/* ===== PREVIEW ACTIONS ===== */
-.my-sessions-wrapper .session-actions-preview {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.my-sessions-wrapper .session-action-btn {
-  padding: 9px 18px;
-  border: none;
-  border-radius: 10px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
-}
-
-.my-sessions-wrapper .session-action-btn svg {
-  width: 20px;
-  height: 20px;
-}
-
-.my-sessions-wrapper .session-action-btn.join-btn {
-  background: var(--ms-gradient);
-  color: #ffffff;
-}
-
-.my-sessions-wrapper .session-action-btn.join-btn:hover {
-  transform: scale(1.05);
-  box-shadow: 0 4px 15px rgba(79, 70, 229, 0.35);
-}
-
-.my-sessions-wrapper .expand-btn {
-  background: var(--ms-surface-2);
-  border: 1px solid var(--ms-border);
-  color: var(--ms-text-2);
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  border-radius: 10px;
-  transition: all 0.25s ease;
-}
-
-.my-sessions-wrapper .expand-btn svg {
-  width: 24px;
-  height: 24px;
-}
-
-.my-sessions-wrapper .expand-btn:hover {
-  background: var(--ms-surface-3);
-  color: var(--ms-text);
-}
-
-/* =====================================================================
-   EXPANDED DETAILS
-   ===================================================================== */
-.my-sessions-wrapper .session-details {
-  display: block;
-  padding: 24px;
-  border-top: 1px solid var(--ms-border);
-}
-
-.my-sessions-wrapper .details-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 24px;
-  margin-bottom: 24px;
-}
-
-.my-sessions-wrapper .detail-section h4 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--ms-text);
-  margin: 0 0 14px 0;
-}
-
-.my-sessions-wrapper .detail-section h4 svg {
-  width: 22px;
-  height: 22px;
-}
-
-/* ===== TUTOR CARD ===== */
-.my-sessions-wrapper .tutor-detail-card {
-  display: flex;
-  gap: 16px;
-  padding: 18px;
-  background: var(--ms-surface-2);
-  border: 1px solid var(--ms-border);
-  border-radius: 14px;
-}
-
-.my-sessions-wrapper .tutor-avatar {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--ms-accent-soft);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 24px;
-  font-weight: 700;
-  color: var(--ms-text);
-  flex-shrink: 0;
-  overflow: hidden;
-}
-
-.my-sessions-wrapper .tutor-avatar svg {
-  width: 30px;
-  height: 30px;
-}
-
-.my-sessions-wrapper .tutor-avatar-img,
-.my-sessions-wrapper .tutor-avatar img {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  object-fit: cover;
-}
-
-.my-sessions-wrapper .tutor-detail-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.my-sessions-wrapper .tutor-detail-name {
+.mission-subtitle {
+  max-width: 720px;
+  margin: 0 auto;
+  color: #64748b;
   font-size: 17px;
-  font-weight: 600;
-  color: var(--ms-text);
-  display: block;
-  margin-bottom: 4px;
+  line-height: 1.85;
 }
 
-.my-sessions-wrapper .tutor-detail-tier {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--ms-yellow);
-}
+/* =========================================
+   CONTENT LAYOUT
+========================================= */
 
-.my-sessions-wrapper .tutor-detail-tier svg {
-  width: 18px;
-  height: 18px;
-}
-
-.my-sessions-wrapper .tutor-detail-subjects {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin: 8px 0;
-}
-
-.my-sessions-wrapper .subject-tag {
-  padding: 3px 12px;
-  background: var(--ms-accent-soft);
-  border-radius: 12px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--ms-indigo);
-}
-
-.my-sessions-wrapper .tutor-detail-bio {
-  font-size: 14px;
-  color: var(--ms-text-2);
-  margin: 8px 0 0 0;
-  line-height: 1.55;
-}
-
-/* ===== SESSION DETAIL ITEMS ===== */
-.my-sessions-wrapper .session-detail-items {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px 14px;
-}
-
-.my-sessions-wrapper .detail-item {
+.mission-content-wrapper {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  padding: 12px 14px;
-  background: var(--ms-surface-2);
-  border: 1px solid var(--ms-border);
-  border-radius: 10px;
-  font-size: 14px;
-}
-
-.my-sessions-wrapper .detail-item.full-width {
-  grid-column: 1 / -1;
-}
-
-.my-sessions-wrapper .detail-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ms-text-3);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.my-sessions-wrapper .detail-label svg {
-  width: 16px;
-  height: 16px;
-}
-
-.my-sessions-wrapper .detail-value {
-  font-size: 15px;
-  color: var(--ms-text);
-}
-
-.my-sessions-wrapper .detail-value.link-value {
-  color: var(--ms-indigo);
-  word-break: break-all;
-}
-
-/* ===== SESSION ACTION BUTTONS ===== */
-.my-sessions-wrapper .session-actions {
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.my-sessions-wrapper .action-btn {
-  padding: 11px 22px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.25s ease;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-}
-
-.my-sessions-wrapper .action-btn svg {
-  width: 20px;
-  height: 20px;
-}
-
-.my-sessions-wrapper .action-btn.join-btn {
-  background: var(--ms-gradient);
-  color: #ffffff;
-}
-
-.my-sessions-wrapper .action-btn.join-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 25px rgba(79, 70, 229, 0.3);
-}
-
-.my-sessions-wrapper .action-btn.reschedule-btn {
-  background: rgba(245, 158, 11, 0.14);
-  color: var(--ms-yellow);
-  border-color: rgba(245, 158, 11, 0.3);
-}
-
-.my-sessions-wrapper .action-btn.reschedule-btn:hover {
-  background: rgba(245, 158, 11, 0.25);
-}
-
-.my-sessions-wrapper .action-btn.cancel-btn {
-  background: rgba(239, 68, 68, 0.12);
-  color: var(--ms-red);
-  border-color: rgba(239, 68, 68, 0.3);
-}
-
-.my-sessions-wrapper .action-btn.cancel-btn:hover {
-  background: rgba(239, 68, 68, 0.22);
-}
-
-.my-sessions-wrapper .action-btn.review-btn {
-  background: rgba(16, 185, 129, 0.12);
-  color: var(--ms-green);
-  border-color: rgba(16, 185, 129, 0.3);
-}
-
-.my-sessions-wrapper .action-btn.review-btn:hover {
-  background: rgba(16, 185, 129, 0.22);
-}
-
-/* =====================================================================
-   QUICK STATS
-   ===================================================================== */
-.my-sessions-wrapper .quick-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 16px;
-  margin-top: 32px;
-}
-
-.my-sessions-wrapper .quick-stat-card {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 18px 22px;
-  background: var(--ms-surface);
-  border-radius: 14px;
-  border: 1px solid var(--ms-border);
-  box-shadow: var(--ms-shadow);
-}
-
-.my-sessions-wrapper .quick-stat-icon {
-  width: 36px;
-  height: 36px;
-}
-
-.my-sessions-wrapper .quick-stat-info {
-  display: flex;
-  flex-direction: column;
-}
-
-.my-sessions-wrapper .quick-stat-number {
-  font-size: 26px;
-  font-weight: 700;
-  color: var(--ms-text);
-  line-height: 1.1;
-}
-
-.my-sessions-wrapper .quick-stat-label {
-  font-size: 14px;
-  color: var(--ms-text-2);
-}
-
-/* =====================================================================
-   EMPTY STATE
-   ===================================================================== */
-.my-sessions-wrapper .empty-state {
-  text-align: center;
-  padding: 80px 40px;
-  background: var(--ms-surface);
-  border-radius: 20px;
-  border: 1px solid var(--ms-border);
-  box-shadow: var(--ms-shadow);
-}
-
-.my-sessions-wrapper .empty-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 20px;
-}
-
-.my-sessions-wrapper .empty-icon svg {
-  width: 80px;
-  height: 80px;
-}
-
-.my-sessions-wrapper .empty-state h3 {
-  font-size: 24px;
-  font-weight: 600;
-  color: var(--ms-text);
-  margin: 0 0 12px 0;
-}
-
-.my-sessions-wrapper .empty-state p {
-  font-size: 16px;
-  color: var(--ms-text-2);
-  max-width: 420px;
-  margin: 0 auto 28px;
-  line-height: 1.6;
-}
-
-.my-sessions-wrapper .empty-book-btn {
-  padding: 14px 36px;
-  background: var(--ms-gradient);
-  border: none;
-  border-radius: 12px;
-  color: #ffffff;
-  font-size: 16px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
-}
-
-.my-sessions-wrapper .empty-book-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 30px rgba(79, 70, 229, 0.35);
-}
-
-/* =====================================================================
-   POPUPS (success / error / cancel / reschedule / redirect)
-   ===================================================================== */
-.my-sessions-wrapper .popup-overlay {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  background: var(--ms-overlay);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  z-index: 10000;
-  animation: msFadeIn 0.25s ease;
-}
-
-/* clickable-only layer used by the redirect popup */
-.my-sessions-wrapper .popup-backdrop {
-  position: absolute;
-  inset: 0;
-  background: transparent;
-}
-
-.my-sessions-wrapper .popup-modal,
-.my-sessions-wrapper .popup-card {
+  gap: 28px;
   position: relative;
+  z-index: 1;
+}
+
+.mission-section {
   width: 100%;
-  max-width: 440px;
-  max-height: 90vh;
-  overflow-y: auto;
-  padding: 40px 36px 32px;
-  text-align: center;
-  background: var(--ms-surface);
-  color: var(--ms-text);
-  border: 1px solid var(--ms-border);
-  border-radius: 22px;
-  box-shadow: var(--ms-shadow-lg);
-  animation: msSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  padding: 38px 42px;
+  background: #ffffff;
+  border: 1px solid #e7edf5;
+  border-radius: 13px;
+  box-shadow: 0 5px 22px rgba(25, 45, 80, 0.045);
 }
 
-.my-sessions-wrapper .popup-modal.reschedule-modal {
-  max-width: 500px;
+.mission-section h2 {
+  margin: 12px 0 20px;
+  color: #172642;
+  font-size: 27px;
+  font-weight: 750;
+  line-height: 1.35;
+  letter-spacing: -0.5px;
 }
 
-.my-sessions-wrapper .popup-close {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--ms-surface-2);
-  border: none;
-  border-radius: 10px;
-  color: var(--ms-text-2);
-  cursor: pointer;
-  transition: all 0.25s ease;
+/* =========================================
+   MANIFESTO
+========================================= */
+
+.manifesto-section {
+  background: #f7f9fd;
+  border-color: #e5ebf5;
+  border-left: 4px solid #3157a4;
 }
 
-.my-sessions-wrapper .popup-close svg {
-  width: 24px;
-  height: 24px;
+.manifesto-section h2 {
+  font-size: 30px;
 }
 
-.my-sessions-wrapper .popup-close:hover {
-  background: var(--ms-surface-3);
-  color: var(--ms-text);
+/* =========================================
+   INTRODUCTION
+========================================= */
+
+.intro-section {
+  background: #ffffff;
 }
 
-.my-sessions-wrapper .popup-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 16px;
+/* =========================================
+   DATABASE RICH CONTENT
+========================================= */
+
+.text-content {
+  color: #53647c;
+  font-size: 15.5px;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
 }
 
-.my-sessions-wrapper .popup-icon svg {
-  width: 56px;
-  height: 56px;
+.text-content p {
+  margin: 0 0 17px;
 }
 
-.my-sessions-wrapper .popup-title {
-  font-size: 23px;
+.text-content p:last-child {
+  margin-bottom: 0;
+}
+
+.text-content strong,
+.text-content b {
+  color: #1c2e4b;
   font-weight: 700;
-  color: var(--ms-text);
-  margin: 0 0 10px 0;
 }
 
-.my-sessions-wrapper .popup-message {
-  font-size: 15px;
-  color: var(--ms-text-2);
-  line-height: 1.6;
-  margin: 0 0 26px 0;
+.text-content h3,
+.text-content h4 {
+  color: #1c2e4b;
+  margin: 22px 0 12px;
+  font-weight: 700;
 }
 
-.my-sessions-wrapper .popup-message strong {
-  color: var(--ms-text);
+.mission-rich-content {
+  color: inherit;
+  line-height: inherit;
 }
 
-.my-sessions-wrapper .popup-actions {
-  display: flex;
-  flex-direction: row;
-  gap: 12px;
-  justify-content: center;
+.mission-rich-content p {
+  margin: 0 0 17px;
 }
 
-.my-sessions-wrapper .popup-btn {
-  flex: 1;
-  padding: 13px 24px;
-  border: none;
-  border-radius: 12px;
-  font-size: 15px;
+.mission-rich-content p:last-child {
+  margin-bottom: 0;
+}
+
+.mission-rich-content strong {
+  color: #1c2e4b;
+}
+
+/* =========================================
+   PIPELINE
+========================================= */
+
+.pipeline-section {
+  background: #f7f9fd;
+  border-color: #e3eaf5;
+}
+
+.pipeline-section h2 {
+  margin-bottom: 12px;
+}
+
+.pipeline-sub {
+  color: #64748b;
+  font-size: 15.5px;
+  line-height: 1.85;
+  margin-bottom: 30px;
+}
+
+.pipeline-sub p {
+  margin: 0 0 12px;
+}
+
+.phase-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 30px;
+}
+
+.phase-card {
+  min-width: 0;
+  padding: 26px 24px;
+  background: #ffffff;
+  border: 1px solid #e4eaf3;
+  border-radius: 11px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.phase-card:hover {
+  transform: translateY(-3px);
+  border-color: #b9cbea;
+  box-shadow: 0 12px 26px rgba(35, 65, 110, 0.08);
+}
+
+.phase-number {
+  margin-bottom: 18px;
+  color: #3157a4;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -1px;
+}
+
+.phase-card h3 {
+  color: #203657;
+  font-size: 17px;
+  font-weight: 750;
+  line-height: 1.45;
+  margin: 0 0 12px;
+}
+
+.phase-content {
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.phase-content p {
+  margin: 0 0 12px;
+}
+
+.phase-content p:last-child {
+  margin-bottom: 0;
+}
+
+.phase-content strong {
+  color: #334b6e;
+}
+
+/* =========================================
+   PRICING
+========================================= */
+
+.pricing-box {
+  background: #f0f5fc;
+  border: 1px solid #dce7f7;
+  border-left: 4px solid #3157a4;
+}
+
+.pricing-box h2 {
+  color: #18365f;
+}
+
+/* =========================================
+   BULLET POINTS
+========================================= */
+
+.mission-bullets-container {
+  margin-top: 22px;
+}
+
+.mission-intro-text {
+  margin: 0 0 18px;
+  color: #344966;
   font-weight: 600;
-  cursor: pointer;
-  transition: all 0.25s ease;
+  line-height: 1.8;
 }
 
-.my-sessions-wrapper .popup-btn.cancel-btn {
-  background: var(--ms-surface-2);
-  color: var(--ms-text-2);
-  border: 1px solid var(--ms-border);
+.mission-bullets {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
 }
 
-.my-sessions-wrapper .popup-btn.cancel-btn:hover:not(:disabled) {
-  background: var(--ms-surface-3);
-  color: var(--ms-text);
+.mission-bullets li {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 17px 19px;
+  background: #f8fafd;
+  border: 1px solid #eaf0f7;
+  border-radius: 9px;
+  color: #5b6b82;
+  font-size: 14.5px;
+  line-height: 1.8;
 }
 
-.my-sessions-wrapper .popup-btn.proceed-btn {
-  background: var(--ms-gradient);
+.mission-bullets li::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  min-width: 6px;
+  margin-top: 10px;
+  border-radius: 50%;
+  background: #3157a4;
+}
+
+.mission-bullets li strong {
+  display: block;
+  color: #203657;
+  font-size: 14.5px;
+  font-weight: 750;
+  margin-bottom: 2px;
+}
+
+.mission-bullets li span {
+  overflow-wrap: anywhere;
+}
+
+/* =========================================
+   INFRASTRUCTURE AND WHY CHOOSE
+========================================= */
+
+.infrastructure-section,
+.why-choose-section {
+  background: #ffffff;
+}
+
+.why-choose-section {
+  background: #f8fafd;
+}
+
+/* =========================================
+   SOCIAL IMPACT
+========================================= */
+
+.impact-section {
+  background: #f4f7fc;
+  border-color: #e2eaf5;
+}
+
+.impact-section h2 {
+  color: #203b66;
+}
+
+/* =========================================
+   CALL TO ACTION
+========================================= */
+
+.mission-cta {
+  padding: 55px 35px;
+  margin-top: 12px;
+  text-align: center;
+  background: #142b4d;
+  border-radius: 14px;
   color: #ffffff;
 }
 
-.my-sessions-wrapper .popup-btn.proceed-btn:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 25px rgba(79, 70, 229, 0.3);
+.mission-cta .section-label {
+  color: #b7cbed;
 }
 
-.my-sessions-wrapper .popup-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.mission-cta h2 {
+  max-width: 700px;
+  margin: 17px auto 14px;
+  color: #ffffff;
+  font-size: 30px;
+  font-weight: 750;
+  line-height: 1.35;
+  letter-spacing: -0.5px;
 }
 
-/* ===== RESCHEDULE FORM ===== */
-.my-sessions-wrapper .reschedule-form {
-  margin-bottom: 24px;
-  text-align: left;
+.mission-cta p {
+  max-width: 650px;
+  margin: 0 auto 30px;
+  color: #d0dbea;
+  font-size: 15.5px;
+  line-height: 1.8;
 }
 
-.my-sessions-wrapper .reschedule-form .form-group {
-  margin-bottom: 16px;
-}
-
-.my-sessions-wrapper .reschedule-form .form-group label {
+.cta-buttons {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ms-text-2);
-  margin-bottom: 6px;
-}
-
-.my-sessions-wrapper .reschedule-form .form-group label svg {
-  width: 18px;
-  height: 18px;
-}
-
-.my-sessions-wrapper .reschedule-form .form-group input,
-.my-sessions-wrapper .reschedule-form .form-group select {
-  width: 100%;
-  padding: 12px 14px;
-  background: var(--ms-input-bg);
-  border: 1px solid var(--ms-border-strong);
-  border-radius: 10px;
-  color: var(--ms-text);
-  font-size: 15px;
-  font-family: inherit;
-  transition: border-color 0.25s ease, box-shadow 0.25s ease;
-}
-
-.my-sessions-wrapper .reschedule-form .form-group input:focus,
-.my-sessions-wrapper .reschedule-form .form-group select:focus {
-  outline: none;
-  border-color: var(--ms-accent);
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.18);
-}
-
-.my-sessions-wrapper .reschedule-form .form-group input::placeholder {
-  color: var(--ms-text-3);
-}
-
-.my-sessions-wrapper .reschedule-form .form-group select option {
-  background: var(--ms-surface);
-  color: var(--ms-text);
-}
-
-/* ===== POPUP ANIMATIONS ===== */
-@keyframes msFadeIn {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-
-@keyframes msSlideUp {
-  from { opacity: 0; transform: translateY(30px) scale(0.95); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-/* =====================================================================
-   LOADING + ERROR STATES
-   Fixed + inset:0 so they are always centred in the viewport,
-   no matter what layout/flex container the page is mounted in.
-   ===================================================================== */
-.my-sessions-loading,
-.my-sessions-error {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
   justify-content: center;
-  gap: 18px;
-  padding: 24px;
-  text-align: center;
-  background: var(--ms-bg);
-  color: var(--ms-text-2);
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
-  font-size: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 13px;
 }
 
-.my-sessions-loading p {
-  margin: 0;
+.btn-primary,
+.btn-outline {
+  min-width: 155px;
+  min-height: 48px;
+  padding: 13px 25px;
+  border-radius: 7px;
+  font-size: 14px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease,
+    border-color 0.2s ease;
 }
 
-.my-sessions-loading .loading-spinner {
-  width: 56px;
-  height: 56px;
-  border: 4px solid var(--ms-accent-soft);
-  border-top-color: var(--ms-accent);
-  border-radius: 50%;
-  animation: msSpin 0.8s linear infinite;
+.btn-primary {
+  background: #ffffff;
+  color: #18365f;
+  border: 1px solid #ffffff;
 }
 
-.my-sessions-error {
-  color: var(--ms-red);
-  font-weight: 600;
+.btn-primary:hover {
+  background: #eaf0fa;
+  transform: translateY(-2px);
 }
 
-@keyframes msSpin {
-  to { transform: rotate(360deg); }
+.btn-outline {
+  background: transparent;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.55);
 }
 
-/* =====================================================================
-   RESPONSIVE
-   ===================================================================== */
-@media (max-width: 1024px) {
-  .my-sessions-wrapper .my-sessions-container {
-    padding: 0 20px 40px;
+.btn-outline:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: #ffffff;
+  transform: translateY(-2px);
+}
+
+/* =========================================
+   RESPONSIVE TABLET
+========================================= */
+
+@media (max-width: 900px) {
+  .mission-page-container {
+    padding: 55px 24px 75px;
   }
 
-  .my-sessions-wrapper .header-title {
-    font-size: 34px;
+  .phase-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .my-sessions-wrapper .details-grid {
+  .mission-section {
+    padding: 32px;
+  }
+
+  .mission-header {
+    margin-bottom: 48px;
+  }
+}
+
+/* =========================================
+   RESPONSIVE MOBILE
+========================================= */
+
+@media (max-width: 600px) {
+  .mission-page-container {
+    padding: 42px 16px 55px;
+  }
+
+  .mission-header {
+    margin-bottom: 36px;
+  }
+
+  .mission-eyebrow {
+    font-size: 10px;
+    padding: 9px 13px;
+    margin-bottom: 20px;
+  }
+
+  .mission-header h1 {
+    font-size: 35px;
+    letter-spacing: -1px;
+  }
+
+  .mission-subtitle {
+    font-size: 15px;
+    line-height: 1.75;
+  }
+
+  .mission-content-wrapper {
+    gap: 19px;
+  }
+
+  .mission-section {
+    padding: 25px 21px;
+    border-radius: 10px;
+  }
+
+  .mission-section h2 {
+    font-size: 23px;
+    margin: 10px 0 16px;
+  }
+
+  .section-label {
+    font-size: 10px;
+    letter-spacing: 1.2px;
+  }
+
+  .text-content {
+    font-size: 14.5px;
+    line-height: 1.8;
+  }
+
+  .phase-grid {
     grid-template-columns: 1fr;
-    gap: 20px;
-  }
-}
-
-@media (max-width: 768px) {
-  .my-sessions-wrapper {
-    padding-top: 70px;
+    gap: 13px;
   }
 
-  .my-sessions-wrapper .header-content {
-    flex-direction: column;
-    align-items: stretch;
+  .phase-card {
+    padding: 22px;
   }
 
-  .my-sessions-wrapper .header-title {
-    font-size: 28px;
+  .phase-number {
+    font-size: 25px;
+    margin-bottom: 14px;
   }
 
-  .my-sessions-wrapper .title-icon svg {
-    width: 36px;
-    height: 36px;
-  }
-
-  .my-sessions-wrapper .book-new-btn {
-    justify-content: center;
-  }
-
-  .my-sessions-wrapper .sessions-stats {
-    flex-wrap: wrap;
-    gap: 18px;
-    padding: 18px 20px;
-  }
-
-  .my-sessions-wrapper .stat-divider {
-    display: none;
-  }
-
-  .my-sessions-wrapper .session-card-header {
-    flex-wrap: wrap;
-    padding: 16px;
-  }
-
-  .my-sessions-wrapper .session-status-badge {
-    flex-direction: row;
-    min-width: unset;
-    gap: 8px;
-  }
-
-  .my-sessions-wrapper .session-actions-preview {
-    width: 100%;
-    justify-content: flex-end;
-  }
-
-  .my-sessions-wrapper .session-details {
-    padding: 16px;
-  }
-
-  .my-sessions-wrapper .session-detail-items {
-    grid-template-columns: 1fr;
-  }
-
-  .my-sessions-wrapper .session-actions {
-    flex-direction: column;
-  }
-
-  .my-sessions-wrapper .action-btn {
-    width: 100%;
-  }
-
-  .my-sessions-wrapper .filter-bar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .my-sessions-wrapper .filter-buttons {
-    justify-content: center;
-  }
-
-  .my-sessions-wrapper .quick-stats {
-    grid-template-columns: 1fr;
-  }
-
-  .my-sessions-wrapper .popup-modal,
-  .my-sessions-wrapper .popup-card {
-    padding: 32px 22px 26px;
-  }
-
-  .my-sessions-wrapper .popup-actions {
-    flex-direction: column;
-  }
-}
-
-@media (max-width: 480px) {
-  .my-sessions-wrapper .my-sessions-container {
-    padding: 0 12px 30px;
-  }
-
-  .my-sessions-wrapper .header-title {
-    font-size: 24px;
-  }
-
-  .my-sessions-wrapper .header-subtitle {
+  .mission-bullets li {
+    padding: 14px;
     font-size: 14px;
   }
 
-  .my-sessions-wrapper .session-title {
-    font-size: 17px;
+  .mission-cta {
+    padding: 38px 22px;
+    border-radius: 11px;
   }
 
-  .my-sessions-wrapper .session-meta {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-    font-size: 13px;
-  }
-
-  .my-sessions-wrapper .stat-number {
+  .mission-cta h2 {
     font-size: 24px;
   }
 
-  .my-sessions-wrapper .empty-state {
-    padding: 40px 20px;
+  .mission-cta p {
+    font-size: 14px;
   }
 
-  .my-sessions-wrapper .empty-icon svg {
-    width: 64px;
-    height: 64px;
-  }
-
-  .my-sessions-wrapper .empty-state h3 {
-    font-size: 20px;
-  }
-
-  .my-sessions-wrapper .tutor-detail-card {
+  .cta-buttons {
     flex-direction: column;
-    align-items: center;
-    text-align: center;
+    align-items: stretch;
   }
 
-  .my-sessions-wrapper .tutor-detail-subjects {
-    justify-content: center;
+  .btn-primary,
+  .btn-outline {
+    width: 100%;
   }
+}
 
-  .my-sessions-wrapper .filter-btn {
-    padding: 7px 14px;
-    font-size: 13px;
+/* =========================================
+   ACCESSIBILITY
+========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  .mission-page-container,
+  .mission-spinner,
+  .phase-card,
+  .btn-primary,
+  .btn-outline {
+    animation: none;
+    transition: none;
   }
 }

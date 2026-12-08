@@ -1,12 +1,21 @@
 // src/hooks/useWebRTC.js
-import { useState, useEffect, useRef, useCallback } from 'react';
+//
+// Dual-transport session hook.
+//
+//   sessionMode === 'one_on_one'  → Mesh WebRTC (original behaviour, unchanged)
+//   sessionMode === 'classroom'   → LiveKit SFU (new, for up to 50 students + tutor)
+//
+// Both paths return the SAME object shape so TutorSession.js doesn't care
+// which transport is active.
 
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { Room, RoomEvent, Track } from 'livekit-client';
+
+// ============================================================
+// MESH HELPERS (unchanged from original)
+// ============================================================
 const isDead = (pc) => !pc || pc.connectionState === 'closed' || pc.connectionState === 'failed';
 
-// STUN is enough on the same network, but phones on mobile data (and many
-// office networks) cannot connect peer-to-peer without a TURN relay.
-// Optional: set REACT_APP_TURN_URL (comma separated allowed), REACT_APP_TURN_USERNAME
-// and REACT_APP_TURN_CREDENTIAL in your frontend environment to enable it.
 const buildIceServers = () => {
   const servers = [
     { urls: 'stun:stun.l.google.com:19302' },
@@ -24,11 +33,38 @@ const buildIceServers = () => {
   return servers;
 };
 
-const MIC_WAIT_MS = 8000;       // how long a call waits for the mic decision
-const OFFER_RETRY_MS = 15000;   // re-offer if the call has not connected by then
+const MIC_WAIT_MS = 8000;
+const OFFER_RETRY_MS = 15000;
 const MAX_OFFER_RETRIES = 5;
 
-const useWebRTC = (sessionId, role, userId) => {
+const API_BASE =
+  process.env.REACT_APP_API_URL ||
+  'https://eduspantech-backend.onrender.com/api';
+
+// ============================================================
+// MAIN HOOK
+// ============================================================
+const useWebRTC = (sessionId, role, userId, sessionMode = 'one_on_one') => {
+  // ============================================================
+  // CLASSROOM STATE (LiveKit)
+  // Only used when sessionMode === 'classroom'. Safe to define always.
+  // ============================================================
+  const [lkRoom, setLkRoom] = useState(null);
+  const [lkParticipants, setLkParticipants] = useState([]);
+  const [lkConnected, setLkConnected] = useState(false);
+  const [lkError, setLkError] = useState(null);
+  const [lkAudioEnabled, setLkAudioEnabled] = useState(false); // students start muted
+  const [lkConnectionStatus, setLkConnectionStatus] = useState('disconnected');
+  const [lkClassroomFull, setLkClassroomFull] = useState(false);
+  const [lkAudioBlocked, setLkAudioBlocked] = useState(false);
+
+  const lkRoomRef = useRef(null);
+  const lkAudioElsRef = useRef([]);
+  const lkBlockedAudioRef = useRef(new Set());
+
+  // ============================================================
+  // MESH STATE (unchanged)
+  // ============================================================
   const [ws, setWs] = useState(null);
   const [isConnected, setIsConnected] = useState(false);
   const [participants, setParticipants] = useState([]);
@@ -45,10 +81,10 @@ const useWebRTC = (sessionId, role, userId) => {
   const maxReconnectAttempts = 5;
   const audioElements = useRef({});
   const socketRef = useRef(null);
-  const pendingCandidates = useRef({}); // per-peer queue for early ICE
-  const micPromise = useRef(null);      // one getUserMedia request, shared
-  const pcPromises = useRef({});        // peer connections still being built
-  const offering = useRef({});          // offers currently being created
+  const pendingCandidates = useRef({});
+  const micPromise = useRef(null);
+  const pcPromises = useRef({});
+  const offering = useRef({});
   const retryTimers = useRef({});
   const retryCount = useRef({});
   const blockedAudio = useRef(new Set());
@@ -63,6 +99,234 @@ const useWebRTC = (sessionId, role, userId) => {
     process.env.REACT_APP_WS_URL ||
     (process.env.REACT_APP_API_URL?.replace('http', 'ws') || 'ws://localhost:3000');
 
+  // ============================================================
+  // CLASSROOM EFFECT (LiveKit)
+  // Runs only when sessionMode === 'classroom'. No-op otherwise.
+  // ============================================================
+  useEffect(() => {
+    if (sessionMode !== 'classroom') return undefined;
+    if (!sessionId || !userId) return undefined;
+
+    let cancelled = false;
+    let room = null;
+
+    const attachAudio = (track) => {
+      try {
+        const el = track.attach();
+        el.autoplay = true;
+        el.setAttribute('data-lk-audio', track.sid || '');
+        el.style.display = 'none';
+        document.body.appendChild(el);
+        lkAudioElsRef.current.push(el);
+        const p = el.play();
+        if (p && p.then) {
+          p.then(() => {
+            lkBlockedAudioRef.current.delete(el);
+            if (lkBlockedAudioRef.current.size === 0) setLkAudioBlocked(false);
+          }).catch(() => {
+            lkBlockedAudioRef.current.add(el);
+            setLkAudioBlocked(true);
+          });
+        }
+      } catch (e) {
+        console.warn('Audio attach failed:', e);
+      }
+    };
+
+    const connect = async () => {
+      try {
+        setLkConnectionStatus('connecting');
+        setLkError(null);
+        setLkClassroomFull(false);
+
+        const tokenRes = await fetch(`${API_BASE}/livekit/token/${sessionId}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${localStorage.getItem('accessToken') || ''}`
+          }
+        });
+
+        const tokenJson = await tokenRes.json().catch(() => ({}));
+
+        if (tokenRes.status === 403 && tokenJson.error === 'CLASSROOM_FULL') {
+          setLkClassroomFull(true);
+          setLkError(tokenJson.message || 'Classroom is full');
+          setLkConnectionStatus('disconnected');
+          return;
+        }
+        if (tokenRes.status === 403 && tokenJson.error === 'NOT_BOOKED') {
+          setLkError('You are not booked into this classroom.');
+          setLkConnectionStatus('disconnected');
+          return;
+        }
+        if (tokenRes.status === 410) {
+          setLkError('This session has ended.');
+          setLkConnectionStatus('disconnected');
+          return;
+        }
+        if (!tokenRes.ok || !tokenJson.success) {
+          setLkError(tokenJson.message || tokenJson.error || 'Could not get a classroom token.');
+          setLkConnectionStatus('disconnected');
+          return;
+        }
+
+        if (cancelled) return;
+
+        room = new Room({
+          adaptiveStream: true,
+          dynacast: true
+        });
+        lkRoomRef.current = room;
+
+        const sync = () => {
+          if (!room) return;
+          const all = [room.localParticipant, ...Array.from(room.remoteParticipants.values())];
+          setLkParticipants(
+            all.map((p) => ({
+              userId: p.identity,
+              name: p.name || p.identity || 'User',
+              role:
+                p.identity === userId
+                  ? role
+                  : (p.metadata && String(p.metadata).includes('tutor') ? 'tutor' : 'student'),
+              audioEnabled: p.isMicrophoneEnabled,
+              avatar_url: null
+            }))
+          );
+        };
+
+        room
+          .on(RoomEvent.ParticipantConnected, sync)
+          .on(RoomEvent.ParticipantDisconnected, sync)
+          .on(RoomEvent.TrackMuted, sync)
+          .on(RoomEvent.TrackUnmuted, sync)
+          .on(RoomEvent.LocalTrackPublished, sync)
+          .on(RoomEvent.LocalTrackUnpublished, sync)
+          .on(RoomEvent.ActiveSpeakersChanged, sync)
+          .on(RoomEvent.TrackSubscribed, (track) => {
+            if (track.kind === Track.Kind.Audio) attachAudio(track);
+          })
+          .on(RoomEvent.TrackUnsubscribed, (track) => {
+            try {
+              track.detach().forEach((el) => {
+                el.remove();
+                lkAudioElsRef.current = lkAudioElsRef.current.filter((x) => x !== el);
+              });
+            } catch (e) {}
+          })
+          .on(RoomEvent.Disconnected, () => {
+            setLkConnected(false);
+            setLkConnectionStatus('disconnected');
+          });
+
+        await room.connect(tokenJson.serverUrl, tokenJson.token);
+        if (cancelled) {
+          room.disconnect();
+          return;
+        }
+
+        setLkRoom(room);
+        setLkConnected(true);
+        setLkConnectionStatus('connected');
+
+        // Tutor publishes mic immediately. Students stay muted (token has canPublish=false).
+        if (role === 'tutor') {
+          try {
+            await room.localParticipant.setMicrophoneEnabled(true);
+            setLkAudioEnabled(true);
+          } catch (e) {
+            console.warn('Tutor mic publish failed:', e);
+          }
+        }
+
+        sync();
+      } catch (err) {
+        console.error('LiveKit connect error:', err);
+        setLkError(err.message || 'Failed to connect to classroom');
+        setLkConnectionStatus('disconnected');
+      }
+    };
+
+    connect();
+
+    return () => {
+      cancelled = true;
+      if (room) {
+        try { room.disconnect(); } catch (e) {}
+      }
+      lkRoomRef.current = null;
+      // Clean up any audio elements we attached
+      lkAudioElsRef.current.forEach((el) => { try { el.remove(); } catch (e) {} });
+      lkAudioElsRef.current = [];
+      lkBlockedAudioRef.current.clear();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionMode, sessionId, userId, role]);
+
+  // ------------------------------------------------------------
+  // Classroom controls
+  // ------------------------------------------------------------
+  const lkEnableAudio = useCallback(() => {
+    lkBlockedAudioRef.current.forEach((el) => {
+      const p = el.play();
+      if (p && p.then) p.then(() => lkBlockedAudioRef.current.delete(el)).catch(() => {});
+    });
+    if (lkBlockedAudioRef.current.size === 0) setLkAudioBlocked(false);
+  }, []);
+
+  const lkToggleAudio = useCallback(async () => {
+    if (!lkRoomRef.current?.localParticipant) return;
+    try {
+      const next = !lkRoomRef.current.localParticipant.isMicrophoneEnabled;
+      await lkRoomRef.current.localParticipant.setMicrophoneEnabled(next);
+      setLkAudioEnabled(next);
+    } catch (e) {
+      setLkError('Could not toggle your microphone. Your tutor may not have allowed you to speak yet.');
+    }
+  }, []);
+
+  const lkLeaveSession = useCallback(() => {
+    if (lkRoomRef.current) {
+      try { lkRoomRef.current.disconnect(); } catch (e) {}
+      setLkConnected(false);
+      setLkConnectionStatus('disconnected');
+    }
+  }, []);
+
+  // ------------------------------------------------------------
+  // Classroom early return
+  // ------------------------------------------------------------
+  if (sessionMode === 'classroom') {
+    return {
+      isConnected: lkConnected,
+      participants: lkParticipants,
+      error: lkError,
+      isAudioEnabled: lkAudioEnabled,
+      connectionStatus: lkConnectionStatus,
+      tutorJoined: false,
+      audioBlocked: lkAudioBlocked,
+      classroomFull: lkClassroomFull,
+      enableAudio: lkEnableAudio,
+      toggleAudio: lkToggleAudio,
+      leaveSession: lkLeaveSession,
+      // Whiteboard + chat still flow through the Supabase channel managed by
+      // TutorSession.js, so these remain no-ops here.
+      broadcastWhiteboardUpdate: () => {},
+      clearWhiteboard: () => {},
+      sendChatMessage: () => {},
+      raiseHand: () => {},
+      sendTyping: () => {},
+      ws: null,
+      mode: 'classroom',
+      livekitRoom: lkRoom
+    };
+  }
+
+  // ============================================================
+  // MESH PATH — ORIGINAL CODE, UNCHANGED
+  // ============================================================
+
   const send = useCallback((obj) => {
     const socket = socketRef.current;
     if (socket && socket.readyState === WebSocket.OPEN) {
@@ -73,7 +337,7 @@ const useWebRTC = (sessionId, role, userId) => {
   }, []);
 
   // ------------------------------------------------------------------
-  // MICROPHONE (requested once, shared by every call)
+  // MICROPHONE
   // ------------------------------------------------------------------
   const initializeAudio = useCallback(() => {
     if (micPromise.current) return micPromise.current;
@@ -105,7 +369,7 @@ const useWebRTC = (sessionId, role, userId) => {
   }, []);
 
   // ------------------------------------------------------------------
-  // PLAYING REMOTE AUDIO
+  // REMOTE AUDIO PLAYBACK
   // ------------------------------------------------------------------
   const tryPlay = useCallback((audio) => {
     const p = audio.play();
@@ -125,7 +389,6 @@ const useWebRTC = (sessionId, role, userId) => {
     Array.from(blockedAudio.current).forEach(tryPlay);
   }, [tryPlay]);
 
-  // while the browser is blocking sound, the next click / tap / key unlocks it
   useEffect(() => {
     if (!audioBlocked) return undefined;
     const unlock = () => enableAudio();
@@ -187,7 +450,6 @@ const useWebRTC = (sessionId, role, userId) => {
   // ------------------------------------------------------------------
   // PEER CONNECTION
   // ------------------------------------------------------------------
-  // Tutor only: if a call has not connected, drop it and send a new offer.
   const scheduleRetry = useCallback((targetUserId, pc, delay) => {
     if (role !== 'tutor') return;
     clearTimeout(retryTimers.current[targetUserId]);
@@ -219,9 +481,6 @@ const useWebRTC = (sessionId, role, userId) => {
     }
 
     const build = async () => {
-      // Wait (briefly) for the mic decision so our voice is part of the
-      // offer / answer. Building before the mic is ready was giving calls
-      // with no outgoing audio at all.
       await Promise.race([initializeAudio(), new Promise((r) => setTimeout(r, MIC_WAIT_MS))]);
 
       const pc = new RTCPeerConnection({ iceServers: buildIceServers() });
@@ -231,7 +490,6 @@ const useWebRTC = (sessionId, role, userId) => {
         tracks.forEach((track) => pc.addTrack(track, localStream.current));
         console.log(`🎙️ Added ${tracks.length} local audio track(s) for`, targetUserId);
       } else {
-        // no mic: still be able to HEAR the other person
         pc.addTransceiver('audio', { direction: 'recvonly' });
         console.warn('🎙️ No microphone track: this side can hear but not speak');
       }
@@ -261,7 +519,6 @@ const useWebRTC = (sessionId, role, userId) => {
       pc.ontrack = (event) => {
         console.log(`🎧 Received remote track from ${targetUserId}:`, event.track.kind);
 
-        // echo prevention
         if (localStream.current && localStream.current.getTracks().some((t) => t.id === event.track.id)) {
           console.warn('⚠️ Blocked attempt to play local microphone track (echo prevention)');
           return;
@@ -296,7 +553,6 @@ const useWebRTC = (sessionId, role, userId) => {
         }
       };
 
-      // replace any older connection to this peer
       const stale = peerConnections.current[targetUserId];
       if (stale && stale !== pc) closePC(targetUserId);
       peerConnections.current[targetUserId] = pc;
@@ -320,13 +576,11 @@ const useWebRTC = (sessionId, role, userId) => {
   }, []);
 
   // ------------------------------------------------------------------
-  // SIGNALING
+  // SIGNALING HANDLERS
   // ------------------------------------------------------------------
   const handleOffer = useCallback(async (data) => {
     const { fromUserId, offer } = data;
     try {
-      // Always a FRESH connection for a new offer: an old one belongs to the
-      // previous page load of the other person and cannot be re-used.
       const pc = await createPeerConnection(fromUserId, { fresh: true });
       await pc.setRemoteDescription(new RTCSessionDescription(offer));
       await flushCandidates(fromUserId, pc);
@@ -374,7 +628,6 @@ const useWebRTC = (sessionId, role, userId) => {
     }
   }, []);
 
-  // Tutor: start a call with one person (never twice at the same time)
   const makeOffer = useCallback(async (targetUserId) => {
     const existing = peerConnections.current[targetUserId];
     if (existing && !isDead(existing)) return;
@@ -594,7 +847,7 @@ const useWebRTC = (sessionId, role, userId) => {
 
     console.log('🚀 useWebRTC: initializing connection', { sessionId, role, userId });
     manualClose.current = false;
-    initializeAudio(); // ask for the mic straight away, not after the socket opens
+    initializeAudio();
     const socket = connectWebSocket();
 
     return () => {
@@ -611,13 +864,9 @@ const useWebRTC = (sessionId, role, userId) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId, userId, role]);
 
-  // ------------------------------------------------------------------
-  // TUTOR: call everyone who is in the room; drop calls with people who left
-  // ------------------------------------------------------------------
   useEffect(() => {
     const present = new Set((participants || []).map((p) => p.userId));
 
-    // someone left -> close their call so a rejoin starts clean
     Object.keys(peerConnections.current).forEach((id) => {
       if (!present.has(id)) {
         console.log('👋 Peer left, closing call with', id);
@@ -632,7 +881,6 @@ const useWebRTC = (sessionId, role, userId) => {
       .forEach((p) => makeOffer(p.userId));
   }, [isConnected, role, userId, participants, makeOffer, closePeer]);
 
-  // Optional manual trigger kept for compatibility (safe: makeOffer de-duplicates)
   useEffect(() => {
     const handleRequestOffer = (e) => {
       const { targetUserId } = e.detail || {};
@@ -711,7 +959,9 @@ const useWebRTC = (sessionId, role, userId) => {
     sendChatMessage,
     raiseHand,
     sendTyping,
-    ws
+    ws,
+    classroomFull: false,
+    mode: 'mesh'
   };
 };
 

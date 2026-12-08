@@ -1,6 +1,5 @@
-
 // src/pages/SubjectDetail.js
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useHomeData } from '../hooks/useHomeData';
 import { authService } from '../services/authService';
@@ -11,6 +10,13 @@ import { API_BASE_URL } from '../services/api';
 
 const slugify = (s) =>
   String(s || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+// Format year range (same helper as Subjects.js)
+const formatYearRange = (min, max) => {
+  if (!min && !max) return null;
+  if (min && max && min !== max) return `${min}–${max}`;
+  return String(min || max);
+};
 
 const SubjectDetail = () => {
   const { subjectName } = useParams();
@@ -26,8 +32,6 @@ const SubjectDetail = () => {
   const [selectedSubject, setSelectedSubject] = useState(null);
 
   // ===== SUBJECT LOOKUP STATE =====
-  // The home data may not contain every subject (e.g. grade-specific ones),
-  // so when the slug isn't found there we fetch the full subjects list.
   const [fetchedSubjects, setFetchedSubjects] = useState([]);
   const [lookedUpFor, setLookedUpFor] = useState(null);
   const subjectLookupDone = lookedUpFor === subjectName;
@@ -40,15 +44,13 @@ const SubjectDetail = () => {
   const [expandedTopics, setExpandedTopics] = useState({});
   const [activeResource, setActiveResource] = useState(null);
 
-  // ===== SUBJECT-SPECIFIC PAST PAPERS =====
-  const [pastPapers, setPastPapers] = useState([]);
+  // ===== PAPERS STATE (scoped to this subject) =====
+  const [papers, setPapers] = useState([]);
   const [papersLoading, setPapersLoading] = useState(false);
   const [papersError, setPapersError] = useState(null);
   const [papersReload, setPapersReload] = useState(0);
   const [papersYear, setPapersYear] = useState('all');
-  const [papersMonth, setPapersMonth] = useState('all');
   const [papersSession, setPapersSession] = useState('all');
-  const [papersType, setPapersType] = useState('all');
 
   // ===== SOUND HOOK =====
   const {
@@ -64,12 +66,8 @@ const SubjectDetail = () => {
     playNotification
   } = useSound();
 
-  // Make sure subjects is always an array
   const homeSubjects = Array.isArray(data?.subjects) ? data.subjects : [];
 
-  // The real slug always wins. Name matching is only a fallback for old links.
-  // (Matching by name alone made "Physical Science Grade 8" and "Physical Science
-  // Grade 10" collide, and hid subjects whose slug includes grade or language.)
   const findBySlug = (list) => list.find((item) => item?.slug && item.slug === subjectName);
   const findByName = (list) =>
     list.find((item) => item?.name && (slugify(item.name) === subjectName || item.name === subjectName));
@@ -89,8 +87,6 @@ const SubjectDetail = () => {
       const tokenParts = token.split('.');
       if (tokenParts.length === 3) {
         const payload = JSON.parse(atob(tokenParts[1]));
-        console.log('📦 Token payload:', payload);
-
         return {
           tier: payload.subscriptionTier || payload.tier || null,
           status: payload.subscriptionStatus || 'active',
@@ -108,31 +104,20 @@ const SubjectDetail = () => {
   useEffect(() => {
     const checkAuth = async () => {
       setIsCheckingAuth(true);
-
       const isAuthenticated = authService.isAuthenticated();
 
       if (isAuthenticated) {
         try {
-          // Get subscription from token first
           const tokenSubscription = getSubscriptionFromToken();
-          if (tokenSubscription) {
-            console.log('✅ Subscription from token:', tokenSubscription);
-            setSubscription(tokenSubscription);
-          }
+          if (tokenSubscription) setSubscription(tokenSubscription);
 
           const userData = await authService.getCurrentUserWithSubscription();
           if (userData) {
             setUser(userData);
-
-            // If userData has subscription, use it
-            if (userData.subscription) {
-              setSubscription(userData.subscription);
-            }
+            if (userData.subscription) setSubscription(userData.subscription);
           } else {
             const fallbackUser = await authService.getCurrentUser();
-            if (fallbackUser) {
-              setUser(fallbackUser);
-            }
+            if (fallbackUser) setUser(fallbackUser);
           }
         } catch (error) {
           console.error('Failed to get user:', error);
@@ -199,6 +184,7 @@ const SubjectDetail = () => {
           setContentTree({ topics: [], subjectResources: [] });
           return;
         }
+
         const src = json.data || json;
         setContentTree({
           topics: src.topics || [],
@@ -215,43 +201,59 @@ const SubjectDetail = () => {
     return () => { cancelled = true; };
   }, [subject?.id, contentReload]);
 
-  // ===== FETCH PAPERS FOR THIS SUBJECT ONLY =====
-  // API contract: GET /content/subjects/:subjectId/papers
-  // Expected response: { success: true, papers: [...] } (or data.papers).
-  // Each record uses the existing subjects-page fields: year, month, session,
-  // paper_number, paper_url, memo_url, is_mock and title.
+  // ===== FETCH PAPERS FOR THIS SUBJECT =====
+  // Papers are returned in the home data payload (data.papers) as in Subjects.js.
+  // If the home payload doesn't include them, fall back to the full subject endpoint
+  // (which returns subjectResources/topics) — papers may be exposed via the papers route.
+  // We deliberately do NOT call /content/subjects/:id/papers (that route doesn't exist).
   useEffect(() => {
     if (!subject?.id) return undefined;
 
+    const homePapers = Array.isArray(data?.papers) ? data.papers : [];
+    const scoped = homePapers.filter(
+      (p) => String(p.subject_id) === String(subject.id)
+    );
+
+    // If the home payload already carries papers for this subject, use them.
+    if (scoped.length > 0) {
+      setPapers(scoped);
+      setPapersError(null);
+      setPapersLoading(false);
+      return undefined;
+    }
+
+    // Otherwise try the full content endpoint, which may include a `papers` array.
     let cancelled = false;
     (async () => {
       try {
         setPapersLoading(true);
         setPapersError(null);
         const token = localStorage.getItem('accessToken');
-        const response = await fetch(`${API_BASE_URL}/content/subjects/${subject.id}/papers`, {
+        const res = await fetch(`${API_BASE_URL}/content/subjects/${subject.id}/full`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {}
         });
-        const json = await response.json().catch(() => ({}));
+        const json = await res.json().catch(() => ({}));
         if (cancelled) return;
-        if (!response.ok || json.success === false) {
-          throw new Error(json.error || json.message || `Could not load papers (error ${response.status}).`);
-        }
-        const payload = json.data || json;
-        const rows = Array.isArray(payload) ? payload : (payload.papers || json.papers || []);
-        setPastPapers(Array.isArray(rows) ? rows : []);
-      } catch (error) {
-        if (!cancelled) {
-          setPastPapers([]);
-          setPapersError(error.message || 'We could not load past papers.');
-        }
+
+        const src = json.data || json;
+        const list = Array.isArray(src.papers)
+          ? src.papers
+          : Array.isArray(src.subjectPapers)
+            ? src.subjectPapers
+            : [];
+
+        setPapers(list.filter((p) => String(p.subject_id) === String(subject.id)));
+      } catch (err) {
+        console.error('Failed to fetch papers:', err);
+        if (!cancelled) setPapersError("We couldn't load past papers right now.");
       } finally {
         if (!cancelled) setPapersLoading(false);
       }
     })();
 
     return () => { cancelled = true; };
-  }, [subject?.id, papersReload]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subject?.id, data?.papers, papersReload]);
 
   // If subject not found (after we have really looked for it), redirect
   useEffect(() => {
@@ -328,10 +330,8 @@ const SubjectDetail = () => {
 
   // ===== ENROLLMENT FUNCTION =====
   const handleEnroll = async () => {
-    console.log('🚀 ENROLLMENT STARTED');
     playClick();
 
-    // Check authentication first
     if (!authService.isAuthenticated()) {
       setSelectedSubject(subject);
       setShowLoginPrompt(true);
@@ -339,38 +339,23 @@ const SubjectDetail = () => {
       return;
     }
 
-    if (isCheckingAuth) {
-      return;
-    }
+    if (isCheckingAuth) return;
 
     setIsEnrolling(true);
     setEnrollmentStatus(null);
 
     try {
       const subjectId = subject.id;
-      console.log('📚 Subject ID:', subjectId);
-
-      // Get token
       const token = localStorage.getItem('accessToken');
       if (!token) {
-        console.log('❌ No token found');
         playEnrollFail();
-        setEnrollmentStatus({
-          type: 'error',
-          message: 'Please login again to enroll.',
-          action: 'login'
-        });
+        setEnrollmentStatus({ type: 'error', message: 'Please login again to enroll.', action: 'login' });
         setIsEnrolling(false);
         return;
       }
 
-      // ===== FIX: Get subscription from JWT token =====
       const subscriptionFromToken = getSubscriptionFromToken();
-      console.log('📊 Subscription from token:', subscriptionFromToken);
-
-      // Check if user has a subscription tier in the token
       if (!subscriptionFromToken || !subscriptionFromToken.tier) {
-        console.log('❌ No subscription tier found in token');
         playEnrollFail();
         setEnrollmentStatus({
           type: 'error',
@@ -381,9 +366,6 @@ const SubjectDetail = () => {
         return;
       }
 
-      console.log('✅ User has subscription tier:', subscriptionFromToken.tier);
-
-      // Silver tier warning
       const tier = subscriptionFromToken.tier;
       if (tier === 'TIER_SILVER' || tier === 'Silver' || tier === 'Tier_Silver') {
         playNotification();
@@ -394,8 +376,6 @@ const SubjectDetail = () => {
         });
       }
 
-      // ===== SEND ENROLLMENT REQUEST =====
-      console.log('📤 Sending enrollment request...');
       const enrollmentResponse = await fetch(`${API_BASE_URL}/content/subjects/${subjectId}/enroll`, {
         method: 'POST',
         headers: {
@@ -404,10 +384,7 @@ const SubjectDetail = () => {
         }
       });
 
-      console.log('📡 Enrollment response status:', enrollmentResponse.status);
-
       if (enrollmentResponse.ok) {
-        // ===== SUCCESS SOUNDS =====
         playEnrollSuccess();
         setTimeout(() => playEnrollComplete(), 300);
         setTimeout(() => playSubscriptionCreated(), 600);
@@ -424,10 +401,7 @@ const SubjectDetail = () => {
         }, 2000);
       } else if (enrollmentResponse.status === 400) {
         const errorData = await enrollmentResponse.json();
-        console.log('📄 Error data:', errorData);
-
         if (errorData.error && errorData.error.toLowerCase().includes('already enrolled')) {
-          // ===== ALREADY ENROLLED SOUND =====
           playAlreadyEnrolled();
           setEnrollmentStatus({
             type: 'info',
@@ -444,14 +418,9 @@ const SubjectDetail = () => {
         }
       } else if (enrollmentResponse.status === 401) {
         playEnrollFail();
-        setEnrollmentStatus({
-          type: 'error',
-          message: 'Session expired. Please login again.',
-          action: 'login'
-        });
+        setEnrollmentStatus({ type: 'error', message: 'Session expired. Please login again.', action: 'login' });
       } else {
         const errorData = await enrollmentResponse.json();
-        console.log('❌ Error response:', errorData);
         playEnrollFail();
         setEnrollmentStatus({
           type: 'error',
@@ -462,20 +431,14 @@ const SubjectDetail = () => {
     } catch (error) {
       console.error('❌ Enrollment error:', error);
       playEnrollFail();
-      setEnrollmentStatus({
-        type: 'error',
-        message: 'An error occurred during enrollment. Please try again.',
-        action: 'retry'
-      });
+      setEnrollmentStatus({ type: 'error', message: 'An error occurred during enrollment. Please try again.', action: 'retry' });
     } finally {
       setIsEnrolling(false);
     }
   };
 
-  // ===== HANDLE ENROLLMENT ACTION WITH SOUNDS =====
   const handleEnrollmentAction = () => {
     if (!enrollmentStatus) return;
-
     playClick();
 
     switch (enrollmentStatus.action) {
@@ -525,7 +488,6 @@ const SubjectDetail = () => {
   }[type] || '📎');
 
   const handleResourceClick = (resource) => {
-    console.log('📄 Resource clicked:', resource);
     playClick();
     setActiveResource(resource);
   };
@@ -569,7 +531,38 @@ const SubjectDetail = () => {
     );
   };
 
-  // ===== HANDLE TAB SWITCH WITH SOUNDS =====
+  // ===== DERIVED PAPER DATA (scoped to this subject) =====
+  const papersYears = useMemo(() => {
+    const set = new Set(papers.map((p) => p.year).filter(Boolean));
+    return Array.from(set).sort((a, b) => b - a);
+  }, [papers]);
+
+  const papersSessions = useMemo(() => {
+    const set = new Set(papers.map((p) => p.session).filter(Boolean));
+    return Array.from(set);
+  }, [papers]);
+
+  const filteredPapers = useMemo(() => {
+    return papers.filter((p) => {
+      if (papersYear !== 'all' && String(p.year) !== String(papersYear)) return false;
+      if (papersSession !== 'all' && p.session !== papersSession) return false;
+      return true;
+    });
+  }, [papers, papersYear, papersSession]);
+
+  // Group filtered papers by year (descending) for a tidy single-subject layout
+  const papersByYear = useMemo(() => {
+    const map = {};
+    filteredPapers.forEach((p) => {
+      const key = p.year || 'Undated';
+      (map[key] = map[key] || []).push(p);
+    });
+    Object.values(map).forEach((arr) =>
+      arr.sort((a, b) => (b.year || 0) - (a.year || 0))
+    );
+    return map;
+  }, [filteredPapers]);
+
   const handleTabSwitch = (tabId) => {
     if (activeTab !== tabId) {
       playTabSwitch();
@@ -580,8 +573,8 @@ const SubjectDetail = () => {
   const tabs = [
     { id: 'overview', label: '📋 Overview' },
     { id: 'topics', label: '📚 Topics & Content' },
-    { id: 'schedule', label: '🕐 Schedule' },
-    { id: 'papers', label: '📄 Past Papers' }
+    { id: 'papers', label: '📝 Past Papers' },
+    { id: 'schedule', label: '🕐 Schedule' }
   ];
 
   if (homeLoading || isCheckingAuth || !subjectLookupDone) {
@@ -626,37 +619,13 @@ const SubjectDetail = () => {
 
   const topicCount = contentTree.topics.length;
 
-  const paperYears = [...new Set(pastPapers.map((p) => p.year).filter(Boolean))]
-    .sort((a, b) => Number(b) - Number(a));
-  const paperMonths = [...new Set(pastPapers.map((p) => p.month).filter((m) => m !== null && m !== undefined && m !== ''))];
-  const paperSessions = [...new Set(pastPapers.map((p) => p.session).filter(Boolean))];
-  const paperTypes = [...new Set(pastPapers.map((p) => p.paper_type || p.type || (p.is_mock ? 'Mock' : 'Exam')).filter(Boolean))];
-  const filteredSubjectPapers = pastPapers.filter((paper) => {
-    if (papersYear !== 'all' && String(paper.year) !== String(papersYear)) return false;
-    if (papersMonth !== 'all' && String(paper.month) !== String(papersMonth)) return false;
-    if (papersSession !== 'all' && String(paper.session) !== String(papersSession)) return false;
-    const type = paper.paper_type || paper.type || (paper.is_mock ? 'Mock' : 'Exam');
-    if (papersType !== 'all' && String(type) !== String(papersType)) return false;
-    return true;
-  }).sort((a, b) => Number(b.year || 0) - Number(a.year || 0));
-
-  const monthLabel = (month) => {
-    const numeric = Number(month);
-    if (numeric >= 1 && numeric <= 12) return new Date(2000, numeric - 1, 1).toLocaleString('en', { month: 'long' });
-    return String(month);
-  };
-
-  const openPaperDocument = (paper, kind) => {
-    const url = kind === 'memo' ? paper.memo_url : paper.paper_url;
-    if (!url) return;
-    handleResourceClick({
-      id: `${paper.id || paper.year || 'paper'}-${kind}`,
-      type: 'pdf',
-      name: `${paper.title || subject.name} · ${paper.year || ''} ${paper.session || ''} ${kind === 'memo' ? 'Memo' : 'Question Paper'}`.trim(),
-      description: [paper.year, paper.month ? monthLabel(paper.month) : null, paper.session, paper.paper_number].filter(Boolean).join(' · '),
-      url
-    });
-  };
+  const paperRange = formatYearRange(
+    ...(() => {
+      const years = papers.map((p) => p.year).filter(Boolean);
+      if (years.length === 0) return [null, null];
+      return [Math.min(...years), Math.max(...years)];
+    })()
+  );
 
   return (
     <main className="subject-detail-container sd-redesign">
@@ -758,11 +727,11 @@ const SubjectDetail = () => {
             </article>
             <article className="sd-stat-card">
               <span className="sd-stat-icon">03</span>
-              <div><strong>{getCohortTier()}</strong><span>Learning tier</span></div>
+              <div><strong>{papersLoading ? '—' : papers.length}</strong><span>Past papers{paperRange ? ` (${paperRange})` : ''}</span></div>
             </article>
             <article className="sd-stat-card">
               <span className="sd-stat-icon">04</span>
-              <div><strong>{getRegion()}</strong><span>Learning region</span></div>
+              <div><strong>{getCohortTier()}</strong><span>Learning tier</span></div>
             </article>
           </div>
         </section>
@@ -782,7 +751,7 @@ const SubjectDetail = () => {
                     className={activeTab === tab.id ? 'active' : ''}
                     onClick={() => handleTabSwitch(tab.id)}
                   >
-                    {tab.id === 'overview' ? 'Overview' : tab.id === 'topics' ? 'Curriculum & resources' : tab.id === 'schedule' ? 'Schedule' : 'Past Papers'}
+                    {tab.id === 'overview' ? 'Overview' : tab.id === 'topics' ? 'Curriculum & resources' : tab.id === 'papers' ? 'Past papers' : 'Schedule'}
                   </button>
                 ))}
               </nav>
@@ -797,6 +766,7 @@ const SubjectDetail = () => {
                     <p>{subject.longDescription || subject.long_description || subject.description || 'Learning information for this subject will appear here as it is published.'}</p>
                   </div>
                   <div className="sd-overview-facts">
+                    <div><span>Subject</span><strong>{subject.name}</strong></div>
                     <div><span>Learning tier</span><strong>{getCohortTier()}</strong></div>
                     <div><span>Region</span><strong>{getRegion()}</strong></div>
                     <div><span>Infrastructure region</span><strong>{getAWSRegion()}</strong></div>
@@ -903,9 +873,109 @@ const SubjectDetail = () => {
                 </div>
               )}
 
+              {activeTab === 'papers' && (
+                <div className="sd-papers-panel">
+                  <div className="sd-panel-heading">
+                    <div><span className="sd-panel-index">03 / PAST PAPERS</span><h3>Past papers & memos</h3></div>
+                    <span>{papersLoading ? 'Loading…' : papersError ? 'Could not load' : `${filteredPapers.length} paper${filteredPapers.length === 1 ? '' : 's'}`}</span>
+                  </div>
+
+                  {/* Filters scoped to this subject only */}
+                  {papers.length > 0 && (
+                    <div className="sd-papers-filters">
+                      <label className="sd-papers-filter">
+                        <span>Year</span>
+                        <select value={papersYear} onChange={(e) => setPapersYear(e.target.value)}>
+                          <option value="all">All</option>
+                          {papersYears.map((y) => (
+                            <option key={y} value={y}>{y}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="sd-papers-filter">
+                        <span>Session</span>
+                        <select value={papersSession} onChange={(e) => setPapersSession(e.target.value)}>
+                          <option value="all">All</option>
+                          {papersSessions.map((s) => (
+                            <option key={s} value={s}>{s}</option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                  )}
+
+                  {papersLoading ? (
+                    <div className="sd-content-loading"><div className="loading-spinner" /><p>Loading past papers…</p></div>
+                  ) : papersError ? (
+                    <div className="sd-empty-content">
+                      <div className="sd-empty-symbol">⚠</div>
+                      <h4>We couldn't load past papers</h4>
+                      <p>{papersError}</p>
+                      <button type="button" className="sd-inline-action" onClick={() => setPapersReload((n) => n + 1)}>
+                        Try again
+                      </button>
+                    </div>
+                  ) : papers.length === 0 ? (
+                    <div className="sd-empty-content">
+                      <div className="sd-empty-symbol">📄</div>
+                      <h4>No past papers yet</h4>
+                      <p>Past papers and memos for {subject.name} will appear here once they are published.</p>
+                    </div>
+                  ) : filteredPapers.length === 0 ? (
+                    <div className="sd-empty-content">
+                      <div className="sd-empty-symbol">🔍</div>
+                      <h4>No papers match your filters</h4>
+                      <p>Try a different year or session, or clear the filters.</p>
+                      <button type="button" className="sd-inline-action" onClick={() => { setPapersYear('all'); setPapersSession('all'); }}>
+                        Clear filters
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="sd-papers-groups">
+                      {Object.entries(papersByYear)
+                        .sort(([a], [b]) => Number(b) - Number(a))
+                        .map(([year, list]) => (
+                          <div key={year} className="sd-papers-group">
+                            <h4 className="sd-papers-group-title">{year}</h4>
+                            <ul className="sd-papers-list">
+                              {list.map((p) => (
+                                <li key={p.id} className="sd-paper-row">
+                                  <span className="sd-paper-meta">
+                                    <span className="sd-paper-year">{p.year || ''}</span>
+                                    <span className="sd-paper-session">{p.session || ''}</span>
+                                    <span className="sd-paper-number">
+                                      {p.paper_number || (p.is_mock ? p.title : '') || ''}
+                                    </span>
+                                    {p.is_mock && <span className="sd-paper-tag">Mock</span>}
+                                  </span>
+                                  <span className="sd-paper-links">
+                                    {p.paper_url && (
+                                      <a href={p.paper_url} target="_blank" rel="noopener noreferrer" className="sd-paper-link">
+                                        Paper
+                                      </a>
+                                    )}
+                                    {p.paper_url && p.memo_url && (
+                                      <span className="sd-paper-sep" aria-hidden="true">|</span>
+                                    )}
+                                    {p.memo_url && (
+                                      <a href={p.memo_url} target="_blank" rel="noopener noreferrer" className="sd-paper-link">
+                                        Memo
+                                      </a>
+                                    )}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {activeTab === 'schedule' && (
                 <div className="sd-schedule-panel">
-                  <span className="sd-panel-index">03 / YOUR SESSIONS</span>
+                  <span className="sd-panel-index">04 / YOUR SESSIONS</span>
                   <h3>Learning schedule</h3>
                   <div className="sd-empty-content">
                     <div className="sd-empty-symbol">◷</div>
@@ -913,48 +983,6 @@ const SubjectDetail = () => {
                     <p>Session times should be shown from your actual bookings. Visit your dashboard to view and manage scheduled tutoring sessions.</p>
                     <button type="button" className="sd-inline-action" onClick={() => navigate('/dashboard')}>Open learner dashboard →</button>
                   </div>
-                </div>
-              )}
-
-              {activeTab === 'papers' && (
-                <div className="sd-papers-panel">
-                  <div className="sd-panel-heading">
-                    <div><span className="sd-panel-index">04 / EXAM PRACTICE</span><h3>Past Papers & Memos</h3></div>
-                    <span>{papersLoading ? 'Loading…' : `${filteredSubjectPapers.length} items`}</span>
-                  </div>
-                  <p className="sd-papers-intro">Browse examination papers and marking guidelines for {subject.name}. Open either document in the same professional viewer used for curriculum resources.</p>
-
-                  <div className="sd-papers-filters">
-                    <label><span>Year</span><select value={papersYear} onChange={(e) => setPapersYear(e.target.value)}><option value="all">All years</option>{paperYears.map((year) => <option key={year} value={year}>{year}</option>)}</select></label>
-                    <label><span>Month</span><select value={papersMonth} onChange={(e) => setPapersMonth(e.target.value)}><option value="all">All months</option>{paperMonths.map((month) => <option key={month} value={month}>{monthLabel(month)}</option>)}</select></label>
-                    <label><span>Session</span><select value={papersSession} onChange={(e) => setPapersSession(e.target.value)}><option value="all">All sessions</option>{paperSessions.map((session) => <option key={session} value={session}>{session}</option>)}</select></label>
-                    <label><span>Paper type</span><select value={papersType} onChange={(e) => setPapersType(e.target.value)}><option value="all">All types</option>{paperTypes.map((type) => <option key={type} value={type}>{type}</option>)}</select></label>
-                    <button type="button" className="sd-papers-clear" onClick={() => { setPapersYear('all'); setPapersMonth('all'); setPapersSession('all'); setPapersType('all'); }}>Clear filters</button>
-                  </div>
-
-                  {papersLoading ? (
-                    <div className="sd-content-loading"><div className="loading-spinner" /><p>Loading past papers and memos…</p></div>
-                  ) : papersError ? (
-                    <div className="sd-empty-content"><div className="sd-empty-symbol">⚠</div><h4>We couldn't load past papers</h4><p>{papersError}</p><button type="button" className="sd-inline-action" onClick={() => setPapersReload((n) => n + 1)}>Try again</button></div>
-                  ) : filteredSubjectPapers.length === 0 ? (
-                    <div className="sd-empty-content"><div className="sd-empty-symbol">▤</div><h4>No papers match these filters</h4><p>Try another year, month or session, or check back when more papers are published.</p><button type="button" className="sd-inline-action" onClick={() => { setPapersYear('all'); setPapersMonth('all'); setPapersSession('all'); setPapersType('all'); }}>Clear filters</button></div>
-                  ) : (
-                    <div className="sd-papers-list">
-                      {filteredSubjectPapers.map((paper) => (
-                        <article className="sd-paper-record" key={paper.id || `${paper.year}-${paper.month}-${paper.session}-${paper.paper_number}`}>
-                          <div className="sd-paper-record-meta">
-                            <span className="sd-res-icon">📄</span>
-                            <div className="sd-res-body"><strong className="sd-res-name">{paper.title || `${subject.name} ${paper.year || ''} ${paper.paper_number || ''}`}</strong><span className="sd-res-desc">{[paper.year, paper.month ? monthLabel(paper.month) : null, paper.session, paper.paper_number, paper.paper_type || (paper.is_mock ? 'Mock' : null)].filter(Boolean).join(' · ')}</span></div>
-                          </div>
-                          <div className="sd-paper-record-actions">
-                            {paper.paper_url && <button type="button" className="sd-resource-card sd-paper-open" onClick={() => openPaperDocument(paper, 'paper')}><span className="sd-res-icon">📄</span><span className="sd-res-body"><strong className="sd-res-name">Question paper</strong><span className="sd-res-desc">Open document viewer</span></span><span className="sd-resource-arrow">↗</span></button>}
-                            {paper.memo_url && <button type="button" className="sd-resource-card sd-paper-open" onClick={() => openPaperDocument(paper, 'memo')}><span className="sd-res-icon">✓</span><span className="sd-res-body"><strong className="sd-res-name">Memo / marking guideline</strong><span className="sd-res-desc">Open document viewer</span></span><span className="sd-resource-arrow">↗</span></button>}
-                            {!paper.paper_url && !paper.memo_url && <span className="sd-res-desc">Documents are not available yet.</span>}
-                          </div>
-                        </article>
-                      ))}
-                    </div>
-                  )}
                 </div>
               )}
             </div>
@@ -968,6 +996,7 @@ const SubjectDetail = () => {
               <div className="sd-aside-detail"><span>Region</span><strong>{getRegion()}</strong></div>
               <div className="sd-aside-detail"><span>Cloud hub</span><strong>{getAWSRegion()}</strong></div>
               <div className="sd-aside-detail"><span>Published topics</span><strong>{contentLoading ? '—' : topicCount}</strong></div>
+              <div className="sd-aside-detail"><span>Past papers</span><strong>{papersLoading ? '—' : papers.length}</strong></div>
             </section>
             <section className="sd-aside-card sd-next-card">
               <span className="sd-next-label">READY TO LEARN?</span>

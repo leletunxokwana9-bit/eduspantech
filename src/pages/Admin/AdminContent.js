@@ -1,4 +1,3 @@
-
 // src/pages/Admin/AdminContent.js
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -8,8 +7,6 @@ import '../Pricing.css';
 
 const API_URL = process.env.REACT_APP_API_URL || 'https://eduspantech-backend.onrender.com/api';
 
-// Steps follow the order an admin naturally works in:
-// who is it for -> what is in it -> who can open it -> publish.
 const SECTIONS = [
   { id: 'basics', label: 'Basic info' },
   { id: 'topics', label: 'Topics' },
@@ -24,7 +21,6 @@ const DEFAULT_COLORS = ['#4f46e5', '#7c3aed', '#06b6d4', '#10b981', '#f59e0b', '
 
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 
-// The 11 official languages.
 const LANGUAGES = [
   { code: 'en', label: 'English' },
   { code: 'af', label: 'Afrikaans' },
@@ -59,6 +55,24 @@ const ALL_FALLBACK_GRADES = [...HIGHSCHOOL_GRADES, ...TERTIARY_GRADES];
 
 const isTertiaryKey = (key) =>
   String(key || '').toLowerCase().includes('tertiary');
+
+// Normalise a paper number stored in the DB ("Paper 1", "1", "P1") to "P1".
+const normalizePaperNumber = (raw) => {
+  const str = String(raw == null ? '' : raw).trim().toUpperCase();
+  if (!str) return 'P1';
+  const m = str.match(/\d+/);
+  if (m) return `P${m[0]}`;
+  return 'P1';
+};
+
+const normalizeSession = (raw) => {
+  const str = String(raw == null ? '' : raw).trim();
+  if (!str) return 'Nov';
+  const low = str.toLowerCase();
+  if (low.startsWith('jun') || low === 'june' || low === 'may/june') return 'Jun';
+  if (low.startsWith('nov') || low === 'november') return 'Nov';
+  return str;
+};
 
 const getDefaultIcon = (name) => {
   if (!name) return '📚';
@@ -175,24 +189,12 @@ const isPdfFile = (file) =>
   );
 
 // ============================================================
-// AUTHENTICATION: SHARED TOKEN REFRESH
-//
-// Important:
-// Topics, resources and papers load simultaneously.
-// Without a shared promise, all three requests could attempt
-// to refresh the same refresh token at the same time.
-//
-// This implementation ensures that only ONE refresh request
-// runs at a time.
-//
-// It also handles a request that receives a 401 after another
-// request has already successfully refreshed the access token.
+// AUTH: shared token refresh
 // ============================================================
 
 let refreshPromise = null;
 
 const refreshAccessToken = async () => {
-  // Another request is already refreshing the token.
   if (refreshPromise) {
     return refreshPromise;
   }
@@ -216,10 +218,7 @@ const refreshAccessToken = async () => {
       });
 
       if (!response.ok) {
-        console.error(
-          'Token refresh rejected:',
-          response.status
-        );
+        console.error('Token refresh rejected:', response.status);
         return false;
       }
 
@@ -232,8 +231,6 @@ const refreshAccessToken = async () => {
 
       localStorage.setItem('accessToken', data.accessToken);
 
-      // Support refresh-token rotation when the backend returns
-      // a replacement refresh token.
       if (data.refreshToken) {
         localStorage.setItem('refreshToken', data.refreshToken);
       }
@@ -253,19 +250,15 @@ const refreshAccessToken = async () => {
 };
 
 // ============================================================
-// Upload a file to the backend.
-// POST /tutors/upload
+// Upload helper
 // ============================================================
 
 const fileToDataUrl = (file) =>
   new Promise((resolve, reject) => {
     const reader = new FileReader();
-
     reader.onload = () => resolve(reader.result);
-
     reader.onerror = () =>
       reject(new Error('Could not read the file from your device.'));
-
     reader.readAsDataURL(file);
   });
 
@@ -302,16 +295,14 @@ const uploadFileToBackend = async (file, folder = 'content') => {
   }
 
   if (res.status === 413) {
-    throw new Error(
-      'The file is too large for the server. Try a smaller PDF.'
-    );
+    throw new Error('The file is too large for the server. Try a smaller PDF.');
   }
 
   if (!res.ok || json.success === false) {
     throw new Error(
       json.error ||
-      json.message ||
-      `Upload failed (server error ${res.status}).`
+        json.message ||
+        `Upload failed (server error ${res.status}).`
     );
   }
 
@@ -323,9 +314,7 @@ const uploadFileToBackend = async (file, folder = 'content') => {
     json.file?.url;
 
   if (!url) {
-    throw new Error(
-      'The upload finished but the server did not return a file link.'
-    );
+    throw new Error('The upload finished but the server did not return a file link.');
   }
 
   return url;
@@ -335,51 +324,28 @@ const uploadFileToBackend = async (file, folder = 'content') => {
 // Modal
 // ============================================================
 
-const PromptModal = ({
-  open,
-  icon,
-  title,
-  children,
-  buttons,
-  onClose,
-}) => {
+const PromptModal = ({ open, icon, title, children, buttons, onClose }) => {
   if (!open) return null;
 
   return (
-    <div
-      className="login-prompt-overlay"
-      onClick={onClose}
-    >
-      <div
-        className="login-prompt-modal"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <div className="login-prompt-overlay" onClick={onClose}>
+      <div className="login-prompt-modal" onClick={(e) => e.stopPropagation()}>
         {onClose && (
-          <button
-            className="login-prompt-close"
-            onClick={onClose}
-          >
+          <button className="login-prompt-close" onClick={onClose}>
             ×
           </button>
         )}
 
         <div className="login-prompt-icon">{icon}</div>
-
         <h3>{title}</h3>
 
-        <div style={{ marginBottom: 20, whiteSpace: 'pre-line' }}>
-          {children}
-        </div>
+        <div style={{ marginBottom: 20, whiteSpace: 'pre-line' }}>{children}</div>
 
         <div className="login-prompt-actions">
           {buttons.map((btn, i) => (
             <button
               key={i}
-              className={
-                btn.variant === 'ghost'
-                  ? 'login-prompt-cancel'
-                  : 'login-prompt-btn'
-              }
+              className={btn.variant === 'ghost' ? 'login-prompt-cancel' : 'login-prompt-btn'}
               onClick={btn.onClick}
               disabled={btn.disabled}
             >
@@ -421,7 +387,11 @@ const AdminContent = () => {
   const [builderPapers, setBuilderPapers] = useState([]);
   const [builderMocks, setBuilderMocks] = useState([]);
 
-  // Protects existing topics if loading fails.
+  // Track IDs of saved items that were removed in this editing session.
+  const [deletedResourceIds, setDeletedResourceIds] = useState([]);
+  const [deletedPaperIds, setDeletedPaperIds] = useState([]);
+  const [deletedMockIds, setDeletedMockIds] = useState([]);
+
   const [topicsLoaded, setTopicsLoaded] = useState(true);
   const [contentLoading, setContentLoading] = useState(false);
   const [loadFailures, setLoadFailures] = useState([]);
@@ -435,12 +405,8 @@ const AdminContent = () => {
   const showFeedback = (type, title, message) =>
     setFeedback({ type, title, message });
 
-  const showSuccess = (msg) =>
-    showFeedback('success', 'Success', msg);
-
-  const showError = (msg) =>
-    showFeedback('error', 'Something needs fixing', msg);
-
+  const showSuccess = (msg) => showFeedback('success', 'Success', msg);
+  const showError = (msg) => showFeedback('error', 'Something needs fixing', msg);
   const closeFeedback = () => setFeedback(null);
 
   const [showDeletePopup, setShowDeletePopup] = useState(false);
@@ -461,25 +427,13 @@ const AdminContent = () => {
   const [newTopicName, setNewTopicName] = useState('');
   const [newTopicDesc, setNewTopicDesc] = useState('');
 
-  const publishLabel = editingSubject
-    ? 'Publish live subject'
-    : 'Publish';
+  const publishLabel = editingSubject ? 'Save changes' : 'Publish';
 
   // ============================================================
-  // AUTHENTICATED FETCH
-  //
-  // 1. Capture the token used for the request.
-  // 2. If a 401 arrives, check whether another request already
-  //    refreshed the token.
-  // 3. If not, use the shared refresh promise.
-  // 4. Retry the original request once.
+  // Authenticated fetch
   // ============================================================
 
-  const authFetch = useCallback(async (
-    url,
-    options = {},
-    retry = true
-  ) => {
+  const authFetch = useCallback(async (url, options = {}, retry = true) => {
     const tokenUsed = getToken();
 
     if (!tokenUsed) {
@@ -495,26 +449,18 @@ const AdminContent = () => {
     let response;
 
     try {
-      response = await fetch(url, {
-        ...options,
-        headers,
-      });
+      response = await fetch(url, { ...options, headers });
     } catch (error) {
-      throw new Error(
-        "We couldn't reach the server. Please check your connection."
-      );
+      throw new Error("We couldn't reach the server. Please check your connection.");
     }
 
     if (response.status === 401 && retry) {
       const currentToken = getToken();
 
-      // Another request may already have refreshed the token
-      // while this request was waiting for its response.
       if (currentToken && currentToken !== tokenUsed) {
         return authFetch(url, options, false);
       }
 
-      // Only one refresh request can run at a time.
       const refreshed = await refreshAccessToken();
 
       if (refreshed) {
@@ -528,7 +474,7 @@ const AdminContent = () => {
   }, []);
 
   // ============================================================
-  // INITIAL DATA
+  // Initial data
   // ============================================================
 
   const fetchInitialData = async () => {
@@ -537,18 +483,14 @@ const AdminContent = () => {
 
       if (!getToken()) {
         showError('Please log in again to continue.');
-
         setTimeout(() => {
           window.location.href = '/admin/login';
         }, 1500);
-
         return;
       }
 
       try {
-        const subRes = await authFetch(
-          `${API_URL}/admin/content/subjects`
-        );
+        const subRes = await authFetch(`${API_URL}/admin/content/subjects`);
 
         if (subRes.ok) {
           const subData = await subRes.json();
@@ -566,23 +508,16 @@ const AdminContent = () => {
           setSubjects(mapped);
           setFilteredSubjects(mapped);
         } else {
-          throw new Error(
-            `Could not load subjects (HTTP ${subRes.status}).`
-          );
+          throw new Error(`Could not load subjects (HTTP ${subRes.status}).`);
         }
       } catch (e) {
         if (e.message === 'SESSION_EXPIRED') {
-          showError(
-            'Your admin session could not be renewed. Please sign in again.'
-          );
-
+          showError('Your admin session could not be renewed. Please sign in again.');
           setTimeout(() => {
             window.location.href = '/admin/login';
           }, 1500);
-
           return;
         }
-
         throw e;
       }
 
@@ -617,13 +552,10 @@ const AdminContent = () => {
                 tier: g.tier,
                 sort_order: g.sort_order || 0,
               }))
-              .sort(
-                (a, b) =>
-                  (a.sort_order || 0) - (b.sort_order || 0)
-              );
+              .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
           }
         } catch {
-          // Supabase fallback is optional.
+          // Supabase fallback optional.
         }
       }
 
@@ -636,9 +568,7 @@ const AdminContent = () => {
       let resolvedCategories = [];
 
       try {
-        const cRes = await authFetch(
-          `${API_URL}/admin/categories`
-        );
+        const cRes = await authFetch(`${API_URL}/admin/categories`);
 
         if (cRes.ok) {
           const cData = await cRes.json();
@@ -675,16 +605,14 @@ const AdminContent = () => {
             }));
           }
         } catch {
-          // Supabase fallback is optional.
+          // Supabase fallback optional.
         }
       }
 
       setCategories(resolvedCategories);
 
       try {
-        const pRes = await authFetch(
-          `${API_URL}/admin/pricing/plans`
-        );
+        const pRes = await authFetch(`${API_URL}/admin/pricing/plans`);
 
         if (pRes.ok) {
           const pData = await pRes.json();
@@ -696,21 +624,15 @@ const AdminContent = () => {
         }
       } catch (error) {
         if (error.message === 'SESSION_EXPIRED') throw error;
-        // Pricing plans are optional.
       }
     } catch (err) {
       if (err.message === 'SESSION_EXPIRED') {
-        showError(
-          'Your admin session could not be renewed. Please sign in again.'
-        );
-
+        showError('Your admin session could not be renewed. Please sign in again.');
         setTimeout(() => {
           window.location.href = '/admin/login';
         }, 1500);
       } else {
-        showError(
-          err.message || 'We could not load the admin page.'
-        );
+        showError(err.message || 'We could not load the admin page.');
       }
     } finally {
       setLoading(false);
@@ -723,80 +645,56 @@ const AdminContent = () => {
   }, []);
 
   // ============================================================
-  // AUTOMATIC SLUG
+  // Automatic slug
   // ============================================================
 
   useEffect(() => {
-    if (
-      viewMode === 'builder' &&
-      formData.name &&
-      !editingSubject
-    ) {
+    if (viewMode === 'builder' && formData.name && !editingSubject) {
       const base = formData.name
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '');
 
-      const gs = formData.grade_key
-        ? `-${formData.grade_key}`
-        : '';
-
+      const gs = formData.grade_key ? `-${formData.grade_key}` : '';
       const ls =
-        formData.language && formData.language !== 'en'
-          ? `-${formData.language}`
-          : '';
+        formData.language && formData.language !== 'en' ? `-${formData.language}` : '';
 
       setFormData((p) => ({
         ...p,
         slug: `${base}${gs}${ls}`,
       }));
     }
-  }, [
-    formData.name,
-    formData.grade_key,
-    formData.language,
-    viewMode,
-    editingSubject,
-  ]);
+  }, [formData.name, formData.grade_key, formData.language, viewMode, editingSubject]);
 
   // ============================================================
-  // FILTER SUBJECTS
+  // Filter subjects
   // ============================================================
 
   useEffect(() => {
     let list = subjects.filter((s) => {
       const tertiary = isTertiaryKey(s.grade_key);
-
-      return contentTab === 'tertiary'
-        ? tertiary
-        : !tertiary;
+      return contentTab === 'tertiary' ? tertiary : !tertiary;
     });
 
     if (languageFilter !== 'all') {
-      list = list.filter(
-        (s) => (s.language || 'en') === languageFilter
-      );
+      list = list.filter((s) => (s.language || 'en') === languageFilter);
     }
 
     if (searchTerm.trim()) {
       const q = searchTerm.toLowerCase();
 
-      list = list.filter((s) =>
-        (s.name || '').toLowerCase().includes(q) ||
-        (s.code || '').toLowerCase().includes(q) ||
-        (s.description || '').toLowerCase().includes(q) ||
-        (s.track || '').toLowerCase().includes(q) ||
-        (s.institution || '').toLowerCase().includes(q)
+      list = list.filter(
+        (s) =>
+          (s.name || '').toLowerCase().includes(q) ||
+          (s.code || '').toLowerCase().includes(q) ||
+          (s.description || '').toLowerCase().includes(q) ||
+          (s.track || '').toLowerCase().includes(q) ||
+          (s.institution || '').toLowerCase().includes(q)
       );
     }
 
     setFilteredSubjects(list);
-  }, [
-    searchTerm,
-    subjects,
-    contentTab,
-    languageFilter,
-  ]);
+  }, [searchTerm, subjects, contentTab, languageFilter]);
 
   const gradeOptions = useMemo(() => {
     return grades.filter((g) => {
@@ -804,39 +702,27 @@ const AdminContent = () => {
         isTertiaryKey(g.key) ||
         String(g.tier || '').toLowerCase() === 'tertiary';
 
-      return contentTab === 'tertiary'
-        ? tertiary
-        : !tertiary;
+      return contentTab === 'tertiary' ? tertiary : !tertiary;
     });
   }, [grades, contentTab]);
 
   // ============================================================
-  // VALIDATION
+  // Validation
+  //
+  // Saved items are excluded from all "needs attention" checks
+  // because they are already persisted. They can still be edited
+  // or deleted, but they never block saving.
   // ============================================================
 
   const missingFields = useMemo(() => {
     const missing = [];
 
-    if (!formData.language) {
-      missing.push('Content language');
-    }
+    if (!formData.language) missing.push('Content language');
+    if (!formData.grade_key) missing.push('Grade');
+    if (!formData.category_id) missing.push('Category');
+    if (!formData.name.trim()) missing.push('Subject name');
 
-    if (!formData.grade_key) {
-      missing.push('Grade');
-    }
-
-    if (!formData.category_id) {
-      missing.push('Category');
-    }
-
-    if (!formData.name.trim()) {
-      missing.push('Subject name');
-    }
-
-    if (
-      formData.is_active &&
-      formData.allowed_plans.length === 0
-    ) {
+    if (formData.is_active && formData.allowed_plans.length === 0) {
       missing.push('At least one access plan');
     }
 
@@ -846,10 +732,7 @@ const AdminContent = () => {
   const otherIssues = useMemo(() => {
     const issues = [];
 
-    const blankTopics = builderTopics.filter(
-      (t) => !t.name?.trim()
-    ).length;
-
+    const blankTopics = builderTopics.filter((t) => !t.name?.trim()).length;
     if (blankTopics) {
       issues.push({
         sec: 'topics',
@@ -858,11 +741,9 @@ const AdminContent = () => {
       });
     }
 
-    const papersMissing = builderPapers.filter(
-      (p) => !p.paper_url
-    ).length;
-
-    if (builderPapers.length > 0 && papersMissing) {
+    // Only unsaved past papers require a PDF upload.
+    const papersMissing = builderPapers.filter((p) => !p.saved && !p.paper_url).length;
+    if (papersMissing) {
       issues.push({
         sec: 'papers',
         level: 'error',
@@ -870,16 +751,25 @@ const AdminContent = () => {
       });
     }
 
-    const seen = new Set();
+    // Duplicate check: compare only unsaved papers against unsaved papers.
+    // A new paper that matches an existing saved paper will also be flagged
+    // (it would create a duplicate in the DB), but never the saved ones themselves.
+    const seenUnsaved = new Set();
     let dupes = 0;
 
     builderPapers.forEach((p) => {
-      const key = `${p.year}-${p.session}-${p.paper}`;
+      const key = `${String(p.year).trim()}-${normalizeSession(p.session)}-${normalizePaperNumber(p.paper)}`;
 
-      if (seen.has(key)) {
+      if (p.saved) {
+        // Track saved keys so we can detect new ones that clash with them
+        seenUnsaved.add(`saved::${key}`);
+        return;
+      }
+
+      if (seenUnsaved.has(`saved::${key}`) || seenUnsaved.has(key)) {
         dupes += 1;
       } else {
-        seen.add(key);
+        seenUnsaved.add(key);
       }
     });
 
@@ -887,14 +777,11 @@ const AdminContent = () => {
       issues.push({
         sec: 'papers',
         level: 'error',
-        msg: `${dupes} past paper${dupes > 1 ? 's repeat' : ' repeats'} another one (same year, session and paper)`,
+        msg: `${dupes} past paper${dupes > 1 ? 's repeat' : ' repeats'} an existing paper (same year, session and paper)`,
       });
     }
 
-    const noMemos = builderPapers.filter(
-      (p) => p.paper_url && !p.memo_url
-    ).length;
-
+    const noMemos = builderPapers.filter((p) => !p.saved && p.paper_url && !p.memo_url).length;
     if (noMemos) {
       issues.push({
         sec: 'papers',
@@ -912,9 +799,8 @@ const AdminContent = () => {
     }
 
     const mockNoTitle = builderMocks.filter(
-      (m) => !String(m.title || '').trim()
+      (m) => !m.saved && !String(m.title || '').trim()
     ).length;
-
     if (mockNoTitle) {
       issues.push({
         sec: 'mocks',
@@ -925,10 +811,9 @@ const AdminContent = () => {
 
     const mockBadNumbers = builderMocks.filter(
       (m) =>
-        !(Number(m.duration) > 0) ||
-        !(Number(m.marks) > 0)
+        !m.saved &&
+        (!(Number(m.duration) > 0) || !(Number(m.marks) > 0))
     ).length;
-
     if (mockBadNumbers) {
       issues.push({
         sec: 'mocks',
@@ -937,10 +822,7 @@ const AdminContent = () => {
       });
     }
 
-    const mockNoPaper = builderMocks.filter(
-      (m) => !m.paper_url
-    ).length;
-
+    const mockNoPaper = builderMocks.filter((m) => !m.saved && !m.paper_url).length;
     if (mockNoPaper) {
       issues.push({
         sec: 'mocks',
@@ -949,10 +831,7 @@ const AdminContent = () => {
       });
     }
 
-    const mockNoMemo = builderMocks.filter(
-      (m) => m.paper_url && !m.memo_url
-    ).length;
-
+    const mockNoMemo = builderMocks.filter((m) => !m.saved && m.paper_url && !m.memo_url).length;
     if (mockNoMemo) {
       issues.push({
         sec: 'mocks',
@@ -962,11 +841,7 @@ const AdminContent = () => {
     }
 
     return issues;
-  }, [
-    builderTopics,
-    builderPapers,
-    builderMocks,
-  ]);
+  }, [builderTopics, builderPapers, builderMocks]);
 
   const errorCount =
     missingFields.length +
@@ -975,7 +850,7 @@ const AdminContent = () => {
   const completeness = Math.max(0, 5 - errorCount) * 20;
 
   // ============================================================
-  // UPLOAD ERROR HANDLING
+  // Upload error handling
   // ============================================================
 
   const handleUploadError = (err) => {
@@ -983,21 +858,19 @@ const AdminContent = () => {
       showError(
         'Your admin session could not be renewed. Please sign in again, then retry the upload.'
       );
-
       setTimeout(() => {
         window.location.href = '/admin/login';
       }, 2000);
     } else {
-      showError(
-        err.message ||
-        'The file could not be uploaded. Please try again.'
-      );
+      showError(err.message || 'The file could not be uploaded. Please try again.');
     }
   };
 
-  const handleFileUpload = async (e, type, index) => {
+  // Uploads work the same way for saved and unsaved items.
+  // Uploading to a saved item simply changes its URL in the builder;
+  // the change is applied on save (PUT to the resource/paper endpoint).
+  const handleFileUpload = async (e, type, index, setter) => {
     const file = e.target.files?.[0];
-
     if (!file) return;
 
     if (!isPdfFile(file)) {
@@ -1014,42 +887,25 @@ const AdminContent = () => {
 
     try {
       setUploading(true);
+      const publicUrl = await uploadFileToBackend(file, 'content');
 
-      const publicUrl = await uploadFileToBackend(
-        file,
-        'content'
-      );
+      setter((prev) => {
+        const copy = [...prev];
+        if (!copy[index]) return copy;
 
-      const update = (setter) =>
-        setter((prev) => {
-          const copy = [...prev];
+        const field = type.endsWith('_memo') ? 'memo_url' : 'paper_url';
+        const nameField = type.endsWith('_memo') ? 'memo_name' : 'paper_name';
 
-          if (!copy[index]) return copy;
+        copy[index] = {
+          ...copy[index],
+          [field]: publicUrl,
+          [nameField]: file.name,
+          // Mark as modified so save treats it as needing an update.
+          _modified: true,
+        };
 
-          const field = type.endsWith('_memo')
-            ? 'memo_url'
-            : 'paper_url';
-
-          const nameField = type.endsWith('_memo')
-            ? 'memo_name'
-            : 'paper_name';
-
-          copy[index] = {
-            ...copy[index],
-            [field]: publicUrl,
-            [nameField]: file.name,
-          };
-
-          return copy;
-        });
-
-      if (type === 'paper_qp' || type === 'paper_memo') {
-        update(setBuilderPapers);
-      }
-
-      if (type === 'mock_qp' || type === 'mock_memo') {
-        update(setBuilderMocks);
-      }
+        return copy;
+      });
 
       showSuccess(`${file.name} uploaded.`);
     } catch (err) {
@@ -1062,7 +918,6 @@ const AdminContent = () => {
 
   const handleResourceFileUpload = async (e) => {
     const file = e.target.files?.[0];
-
     if (!file) return;
 
     if (!isPdfFile(file)) {
@@ -1079,22 +934,15 @@ const AdminContent = () => {
 
     try {
       setResourceUploading(true);
-
-      const publicUrl = await uploadFileToBackend(
-        file,
-        'resources'
-      );
+      const publicUrl = await uploadFileToBackend(file, 'resources');
 
       setResourceDraft((prev) => ({
         ...prev,
         url: publicUrl,
-        name:
-          prev.name ||
-          file.name.replace(/\.pdf$/i, ''),
+        name: prev.name || file.name.replace(/\.pdf$/i, ''),
       }));
 
       setResourceFileName(file.name);
-
       showSuccess(`${file.name} uploaded.`);
     } catch (err) {
       handleUploadError(err);
@@ -1105,43 +953,70 @@ const AdminContent = () => {
   };
 
   // ============================================================
-  // ARRAY HELPERS
+  // Array helpers
   // ============================================================
 
-  const updateArrayItem = (
-    setter,
-    index,
-    field,
-    value
-  ) =>
+  const updateArrayItem = (setter, index, field, value) =>
     setter((prev) => {
       const copy = [...prev];
-
       copy[index] = {
         ...copy[index],
         [field]: value,
+        _modified: true,
       };
-
       return copy;
     });
 
   const clearFiles = (setter, index) =>
     setter((prev) => {
       const copy = [...prev];
-
       copy[index] = {
         ...copy[index],
         paper_url: '',
         memo_url: '',
         paper_name: '',
         memo_name: '',
+        _modified: true,
       };
-
       return copy;
     });
 
+  // Remove a paper (saved or not). If saved, queue its ID for deletion on save.
+  const removePaperAt = (index) => {
+    const item = builderPapers[index];
+    if (!item) return;
+
+    if (item.saved && item.id) {
+      setDeletedPaperIds((prev) => [...prev, item.id]);
+    }
+
+    setBuilderPapers((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const removeMockAt = (index) => {
+    const item = builderMocks[index];
+    if (!item) return;
+
+    if (item.saved && item.id) {
+      setDeletedMockIds((prev) => [...prev, item.id]);
+    }
+
+    setBuilderMocks((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const removeResourceAt = (index) => {
+    const item = builderResources[index];
+    if (!item) return;
+
+    if (item.saved && item.id) {
+      setDeletedResourceIds((prev) => [...prev, item.id]);
+    }
+
+    setBuilderResources((prev) => prev.filter((_, i) => i !== index));
+  };
+
   // ============================================================
-  // TOPICS
+  // Topics
   // ============================================================
 
   const addTopicToBuilder = () => {
@@ -1163,21 +1038,17 @@ const AdminContent = () => {
   };
 
   const removeTopicFromBuilder = (id) => {
-    setBuilderTopics((prev) =>
-      prev.filter((t) => t.id !== id)
-    );
+    setBuilderTopics((prev) => prev.filter((t) => t.id !== id));
 
     setBuilderResources((prev) =>
       prev.map((r) =>
-        r.topicLocalId === id
-          ? { ...r, topicLocalId: null }
-          : r
+        r.topicLocalId === id ? { ...r, topicLocalId: null } : r
       )
     );
   };
 
   // ============================================================
-  // YOUTUBE RESOURCES
+  // YouTube resources
   // ============================================================
 
   const parseYouTubeId = (url) => {
@@ -1192,7 +1063,6 @@ const AdminContent = () => {
 
     for (const pattern of patterns) {
       const match = url.match(pattern);
-
       if (match) return match[1];
     }
 
@@ -1203,17 +1073,12 @@ const AdminContent = () => {
     setResourceDraft((prev) => {
       const next = { ...prev, url };
 
-      if (
-        url &&
-        (url.includes('youtube.com') ||
-          url.includes('youtu.be'))
-      ) {
+      if (url && (url.includes('youtube.com') || url.includes('youtu.be'))) {
         const yt = parseYouTubeId(url);
 
         if (yt) {
           next.youtube_id = yt;
-          next.thumbnail_url =
-            `https://img.youtube.com/vi/${yt}/maxresdefault.jpg`;
+          next.thumbnail_url = `https://img.youtube.com/vi/${yt}/maxresdefault.jpg`;
         }
       }
 
@@ -1233,16 +1098,12 @@ const AdminContent = () => {
       return;
     }
 
-    if (
-      resourceDraft.type !== 'practice' &&
-      !resourceDraft.url.trim()
-    ) {
+    if (resourceDraft.type !== 'practice' && !resourceDraft.url.trim()) {
       showError(
         resourceDraft.type === 'pdf'
           ? 'Please upload a PDF file first.'
           : 'Please paste the video link.'
       );
-
       return;
     }
 
@@ -1273,7 +1134,6 @@ const AdminContent = () => {
     setResourceDraft(initialResourceDraft());
     setResourceFileName('');
     setShowResourceDraftPopup(false);
-
     showSuccess('Resource added.');
   };
 
@@ -1288,19 +1148,15 @@ const AdminContent = () => {
     }[type] || '📎');
 
   // ============================================================
-  // LOAD EXISTING CONTENT
-  //
-  // Topics, resources and papers load independently.
-  // A failure in one request does not prevent the others
-  // from loading.
-  //
-  // All three requests now benefit from the shared refresh
-  // mechanism above.
+  // Load existing content
   // ============================================================
 
   const loadExistingContent = async (subjectId) => {
     setContentLoading(true);
     setLoadFailures([]);
+    setDeletedResourceIds([]);
+    setDeletedPaperIds([]);
+    setDeletedMockIds([]);
 
     const fetchPart = async (path) => {
       try {
@@ -1309,40 +1165,26 @@ const AdminContent = () => {
         );
 
         if (!response.ok) {
-          return {
-            ok: false,
-            status: response.status,
-          };
+          return { ok: false, status: response.status };
         }
 
-        return {
-          ok: true,
-          data: await response.json(),
-        };
+        return { ok: true, data: await response.json() };
       } catch (error) {
-        return {
-          ok: false,
-          error: error.message,
-        };
+        return { ok: false, error: error.message };
       }
     };
 
     try {
-      const [topicsResult, resourcesResult, papersResult] =
-        await Promise.all([
-          fetchPart('topics'),
-          fetchPart('resources'),
-          fetchPart('papers'),
-        ]);
+      const [topicsResult, resourcesResult, papersResult] = await Promise.all([
+        fetchPart('topics'),
+        fetchPart('resources'),
+        fetchPart('papers'),
+      ]);
 
       const failed = [];
 
-      // TOPICS
       if (topicsResult.ok) {
-        const topics =
-          topicsResult.data.topics ||
-          topicsResult.data.data ||
-          [];
+        const topics = topicsResult.data.topics || topicsResult.data.data || [];
 
         setBuilderTopics(
           topics.map((x) => ({
@@ -1360,12 +1202,8 @@ const AdminContent = () => {
         failed.push('topics');
       }
 
-      // RESOURCES
       if (resourcesResult.ok) {
-        const resources =
-          resourcesResult.data.resources ||
-          resourcesResult.data.data ||
-          [];
+        const resources = resourcesResult.data.resources || resourcesResult.data.data || [];
 
         setBuilderResources(
           resources.map((x) => ({
@@ -1389,30 +1227,19 @@ const AdminContent = () => {
         failed.push('resources');
       }
 
-      // PAST PAPERS AND MOCK EXAMS
       if (papersResult.ok) {
-        const papers =
-          papersResult.data.papers ||
-          papersResult.data.data ||
-          [];
+        const papers = papersResult.data.papers || papersResult.data.data || [];
 
-        const regular = papers.filter(
-          (x) => !x.is_mock
-        );
-
-        const mocks = papers.filter(
-          (x) => x.is_mock
-        );
+        const regular = papers.filter((x) => !x.is_mock);
+        const mocks = papers.filter((x) => x.is_mock);
 
         setBuilderPapers(
           regular.map((x) => ({
             saved: true,
             id: x.id,
-            year: String(
-              x.year || new Date().getFullYear()
-            ),
-            session: x.session || 'Nov',
-            paper: x.paper_number || 'P1',
+            year: String(x.year || new Date().getFullYear()),
+            session: normalizeSession(x.session),
+            paper: normalizePaperNumber(x.paper_number),
             paper_url: x.paper_url || '',
             memo_url: x.memo_url || '',
             paper_name: x.paper_url ? 'Uploaded' : '',
@@ -1425,13 +1252,9 @@ const AdminContent = () => {
             saved: true,
             id: x.id,
             title: x.title || '',
-            paper: x.paper_number || 'P1',
-            duration: x.duration_minutes
-              ? String(x.duration_minutes)
-              : '',
-            marks: x.total_marks
-              ? String(x.total_marks)
-              : '',
+            paper: normalizePaperNumber(x.paper_number),
+            duration: x.duration_minutes ? String(x.duration_minutes) : '',
+            marks: x.total_marks ? String(x.total_marks) : '',
             paper_url: x.paper_url || '',
             memo_url: x.memo_url || '',
             paper_name: x.paper_url ? 'Uploaded' : '',
@@ -1445,42 +1268,26 @@ const AdminContent = () => {
       setLoadFailures(failed);
 
       if (failed.length > 0) {
-        const allResults = [
-          topicsResult,
-          resourcesResult,
-          papersResult,
-        ];
-
+        const allResults = [topicsResult, resourcesResult, papersResult];
         const expired = allResults.some(
-          (result) =>
-            result.error === 'SESSION_EXPIRED' ||
-            result.status === 401
+          (result) => result.error === 'SESSION_EXPIRED' || result.status === 401
         );
 
         const message =
           `Couldn't load: ${failed.join(', ')}.\n\n` +
-          (
-            expired
-              ? 'Your admin session could not be renewed. Please sign in again before retrying.\n\n'
-              : 'Check your connection and try again.\n\n'
-          ) +
-          (
-            failed.includes('topics')
-              ? 'Saving is blocked from removing topics until topics load, so nothing will be deleted by mistake.'
-              : 'Items that failed to load will not be changed when you save.'
-          );
+          (expired
+            ? 'Your admin session could not be renewed. Please sign in again before retrying.\n\n'
+            : 'Check your connection and try again.\n\n') +
+          (failed.includes('topics')
+            ? 'Saving is blocked from removing topics until topics load, so nothing will be deleted by mistake.'
+            : 'Items that failed to load will not be changed when you save.');
 
         showError(message);
       }
     } catch (error) {
-      console.error(
-        'Unexpected error loading subject content:',
-        error
-      );
-
+      console.error('Unexpected error loading subject content:', error);
       showError(
-        error.message ||
-        'Something went wrong while loading the subject content.'
+        error.message || 'Something went wrong while loading the subject content.'
       );
     } finally {
       setContentLoading(false);
@@ -1488,45 +1295,29 @@ const AdminContent = () => {
   };
 
   // ============================================================
-  // SAVE SUBJECT
+  // Save subject (handles create, update, delete for child items)
   // ============================================================
 
   const handleSaveSubject = async (opts = {}) => {
     const isDraft = opts.draft === true;
 
     if (!isDraft && missingFields.length > 0) {
-      const list = missingFields
-        .map((m) => `• ${m}`)
-        .join('\n');
-
-      showError(
-        `Please fill in these required fields:\n\n${list}`
-      );
-
+      const list = missingFields.map((m) => `• ${m}`).join('\n');
+      showError(`Please fill in these required fields:\n\n${list}`);
       return;
     }
 
-    if (
-      !isDraft &&
-      otherIssues.some((i) => i.level === 'error')
-    ) {
+    if (!isDraft && otherIssues.some((i) => i.level === 'error')) {
       const list = otherIssues
         .filter((i) => i.level === 'error')
         .map((i) => `• ${i.msg}`)
         .join('\n');
-
-      showError(
-        `A few things need attention:\n\n${list}`
-      );
-
+      showError(`A few things need attention:\n\n${list}`);
       return;
     }
 
     if (contentLoading) {
-      showError(
-        'Existing content is still loading. Please wait a moment and try again.'
-      );
-
+      showError('Existing content is still loading. Please wait a moment and try again.');
       return;
     }
 
@@ -1565,10 +1356,7 @@ const AdminContent = () => {
       const data = await res.json();
 
       if (!res.ok || !data.success) {
-        showError(
-          data.error || 'Could not save. Please try again.'
-        );
-
+        showError(data.error || 'Could not save. Please try again.');
         return;
       }
 
@@ -1583,54 +1371,71 @@ const AdminContent = () => {
         return;
       }
 
-      // Keep the new subject ID for retries.
       if (!editingSubject) {
-        setEditingSubject(
-          data.subject ||
-          data.data ||
-          { id: newId }
-        );
+        setEditingSubject(data.subject || data.data || { id: newId });
       }
 
       const failures = [];
-      const done = new Set();
 
-      const post = async (path, body, label) => {
-        const response = await authFetch(
-          `${API_URL}/admin/content/${path}`,
-          {
-            method: 'POST',
+      const call = async (path, method, body, label) => {
+        try {
+          const response = await authFetch(`${API_URL}/admin/content/${path}`, {
+            method,
             body: JSON.stringify(body),
+          });
+
+          if (!response.ok) {
+            let msg = '';
+            try {
+              const json = await response.json();
+              msg = json.error || json.message || '';
+            } catch {
+              // ignore
+            }
+            failures.push(`${label}${msg ? ` (${msg})` : ''}`);
+            return null;
           }
-        );
 
-        if (!response.ok) {
-          let msg = '';
-
+          let json = null;
           try {
-            const json = await response.json();
-            msg = json.error || json.message || '';
+            json = await response.json();
           } catch {
-            // Ignore invalid JSON.
+            // ignore
           }
-
-          failures.push(
-            `${label}${msg ? ` (${msg})` : ''}`
-          );
-
+          return json;
+        } catch (err) {
+          failures.push(`${label} (${err.message})`);
           return null;
         }
-
-        return response;
       };
 
-      // TOPICS
+      // ------------------
+      // Deletions first
+      // ------------------
+
+      for (const id of deletedPaperIds) {
+        await call(`papers/${id}`, 'DELETE', undefined, `Delete paper ${id}`);
+      }
+      setDeletedPaperIds([]);
+
+      for (const id of deletedMockIds) {
+        await call(`papers/${id}`, 'DELETE', undefined, `Delete mock ${id}`);
+      }
+      setDeletedMockIds([]);
+
+      for (const id of deletedResourceIds) {
+        await call(`resources/${id}`, 'DELETE', undefined, `Delete resource ${id}`);
+      }
+      setDeletedResourceIds([]);
+
+      // ------------------
+      // Topics
+      // ------------------
+
       const topicIdMap = {};
 
       const keptTopicIds = builderTopics
-        .filter(
-          (t) => !String(t.id).startsWith('local-')
-        )
+        .filter((t) => !String(t.id).startsWith('local-'))
         .map((t) => t.id);
 
       keptTopicIds.forEach((id) => {
@@ -1644,9 +1449,7 @@ const AdminContent = () => {
           .select('id')
           .eq('subject_id', newId);
 
-        const removed = (
-          Array.isArray(oldTopics) ? oldTopics : []
-        ).filter(
+        const removed = (Array.isArray(oldTopics) ? oldTopics : []).filter(
           (t) => !keptTopicIds.includes(t.id)
         );
 
@@ -1654,174 +1457,178 @@ const AdminContent = () => {
           await supabase
             .from('topics')
             .delete()
-            .in(
-              'id',
-              removed.map((t) => t.id)
-            );
+            .in('id', removed.map((t) => t.id));
         }
       }
 
       for (const t of builderTopics) {
-        if (
-          !t.name?.trim() ||
-          !String(t.id).startsWith('local-')
-        ) {
-          continue;
-        }
+        if (!t.name?.trim()) continue;
 
-        const response = await post(
-          'topics',
-          {
-            subject_id: newId,
-            name: t.name,
-            description: t.description || '',
-            display_order: t.display_order || 0,
-            is_active: true,
-          },
-          `Topic "${t.name}"`
-        );
-
-        if (response) {
-          const d = await response.json();
-
-          const tid =
-            d.topic?.id ||
-            d.data?.id ||
-            d.id;
-
-          if (tid) {
-            topicIdMap[t.id] = tid;
-          }
-        }
-      }
-
-      // RESOURCES
-      for (const resource of builderResources) {
-        if (resource.saved) continue;
-
-        const okRes = await post(
-          'resources',
-          {
-            subject_id: newId,
-            topic_id: resource.topicLocalId
-              ? (topicIdMap[resource.topicLocalId] || null)
-              : null,
-            subtopic_id: null,
-            name: resource.name,
-            description: resource.description || '',
-            type: resource.type,
-            url: resource.url || '',
-            youtube_id: resource.youtube_id || '',
-            thumbnail_url: resource.thumbnail_url || '',
-            duration: resource.duration || '',
-            difficulty: resource.difficulty || 'beginner',
-            content: { problems: [] },
-            is_free: !!resource.is_free,
-            is_featured: false,
-            display_order: resource.display_order || 0,
-            is_active: true,
-          },
-          `Resource "${resource.name}"`
-        );
-
-        if (okRes) {
-          done.add(resource);
-        }
-      }
-
-      // PAST PAPERS
-      for (const p of builderPapers) {
-        if (p.saved || (!p.paper_url && !isDraft)) {
-          continue;
-        }
-
-        const okP = await post(
-          'papers',
-          {
-            subject_id: newId,
-            year: Number(p.year) || p.year,
-            session: p.session,
-            paper_number: p.paper,
-            is_mock: false,
-            paper_url: p.paper_url || null,
-            memo_url: p.memo_url || null,
-          },
-          `Past paper ${p.year} ${p.session} ${p.paper}`
-        );
-
-        if (okP) {
-          done.add(p);
-        }
-      }
-
-      // MOCK EXAMS
-      for (const m of builderMocks) {
-        if (m.saved || (!m.paper_url && !isDraft)) {
-          continue;
-        }
-
-        const okM = await post(
-          'papers',
-          {
-            subject_id: newId,
-            is_mock: true,
-            title: String(m.title || '').trim(),
-            year: new Date().getFullYear(),
-            paper_number: m.paper || 'P1',
-            duration_minutes: Number(m.duration) || 0,
-            total_marks: Number(m.marks) || 0,
-            paper_url: m.paper_url || null,
-            memo_url: m.memo_url || null,
-          },
-          `Mock exam "${m.title || 'untitled'}"`
-        );
-
-        if (okM) {
-          done.add(m);
-        }
-      }
-
-      // PARTIAL FAILURE HANDLING
-      if (failures.length > 0) {
-        const mark = (list) =>
-          list.map((x) =>
-            done.has(x)
-              ? { ...x, saved: true }
-              : x
+        if (String(t.id).startsWith('local-')) {
+          const json = await call(
+            'topics',
+            'POST',
+            {
+              subject_id: newId,
+              name: t.name,
+              description: t.description || '',
+              display_order: t.display_order || 0,
+              is_active: true,
+            },
+            `Topic "${t.name}"`
           );
 
-        setBuilderResources((prev) =>
-          mark(prev).map((r) =>
-            r.topicLocalId &&
-            topicIdMap[r.topicLocalId]
-              ? {
-                  ...r,
-                  topicLocalId: topicIdMap[r.topicLocalId],
-                }
-              : r
-          )
-        );
+          if (json) {
+            const tid = json.topic?.id || json.data?.id || json.id;
+            if (tid) topicIdMap[t.id] = tid;
+          }
+        } else {
+          // Update existing topic.
+          await call(
+            `topics/${t.id}`,
+            'PUT',
+            {
+              name: t.name,
+              description: t.description || '',
+              display_order: t.display_order || 0,
+              is_active: t.is_active !== false,
+            },
+            `Topic "${t.name}"`
+          );
+        }
+      }
 
-        setBuilderPapers((prev) => mark(prev));
-        setBuilderMocks((prev) => mark(prev));
+      // ------------------
+      // Resources: create new, update modified existing
+      // ------------------
 
-        setBuilderTopics((prev) =>
-          prev.map((t) =>
-            topicIdMap[t.id]
-              ? {
-                  ...t,
-                  id: topicIdMap[t.id],
-                }
-              : t
-          )
-        );
+      for (const resource of builderResources) {
+        const topicId = resource.topicLocalId
+          ? topicIdMap[resource.topicLocalId] || resource.topicLocalId
+          : null;
 
+        const body = {
+          subject_id: newId,
+          topic_id: topicId,
+          subtopic_id: null,
+          name: resource.name,
+          description: resource.description || '',
+          type: resource.type,
+          url: resource.url || '',
+          youtube_id: resource.youtube_id || '',
+          thumbnail_url: resource.thumbnail_url || '',
+          duration: resource.duration || '',
+          difficulty: resource.difficulty || 'beginner',
+          content: { problems: [] },
+          is_free: !!resource.is_free,
+          is_featured: false,
+          display_order: resource.display_order || 0,
+          is_active: resource.is_active !== false,
+        };
+
+        if (resource.saved) {
+          if (resource._modified) {
+            await call(
+              `resources/${resource.id}`,
+              'PUT',
+              body,
+              `Resource "${resource.name}"`
+            );
+          }
+        } else {
+          await call(
+            'resources',
+            'POST',
+            body,
+            `Resource "${resource.name}"`
+          );
+        }
+      }
+
+      // ------------------
+      // Past papers: create new, update modified existing
+      // ------------------
+
+      for (const p of builderPapers) {
+        if (!p.saved && !p.paper_url && !isDraft) continue;
+
+        const body = {
+          subject_id: newId,
+          year: Number(p.year) || p.year,
+          session: normalizeSession(p.session),
+          paper_number: normalizePaperNumber(p.paper),
+          is_mock: false,
+          paper_url: p.paper_url || null,
+          memo_url: p.memo_url || null,
+        };
+
+        if (p.saved) {
+          if (p._modified) {
+            await call(
+              `papers/${p.id}`,
+              'PUT',
+              body,
+              `Past paper ${p.year} ${p.session} ${p.paper}`
+            );
+          }
+        } else {
+          await call(
+            'papers',
+            'POST',
+            body,
+            `Past paper ${p.year} ${p.session} ${p.paper}`
+          );
+        }
+      }
+
+      // ------------------
+      // Mocks
+      // ------------------
+
+      for (const m of builderMocks) {
+        if (!m.saved && !m.paper_url && !isDraft) continue;
+
+        const body = {
+          subject_id: newId,
+          is_mock: true,
+          title: String(m.title || '').trim(),
+          year: new Date().getFullYear(),
+          paper_number: normalizePaperNumber(m.paper),
+          duration_minutes: Number(m.duration) || 0,
+          total_marks: Number(m.marks) || 0,
+          paper_url: m.paper_url || null,
+          memo_url: m.memo_url || null,
+        };
+
+        if (m.saved) {
+          if (m._modified) {
+            await call(
+              `papers/${m.id}`,
+              'PUT',
+              body,
+              `Mock exam "${m.title || 'untitled'}"`
+            );
+          }
+        } else {
+          await call(
+            'papers',
+            'POST',
+            body,
+            `Mock exam "${m.title || 'untitled'}"`
+          );
+        }
+      }
+
+      // ------------------
+      // Results
+      // ------------------
+
+      if (failures.length > 0) {
         showError(
           `The subject was saved, but these items were NOT saved:\n\n${failures
             .map((f) => `• ${f}`)
-            .join('\n')}\n\nFix the problem and press ${publishLabel} again. Items already saved will not be duplicated.`
+            .join('\n')}\n\nFix the problem and press ${publishLabel} again.`
         );
-
         return;
       }
 
@@ -1838,10 +1645,7 @@ const AdminContent = () => {
       fetchInitialData();
     } catch (err) {
       if (err.message === 'SESSION_EXPIRED') {
-        showError(
-          'Your admin session could not be renewed. Please sign in again.'
-        );
-
+        showError('Your admin session could not be renewed. Please sign in again.');
         setTimeout(() => {
           window.location.href = '/admin/login';
         }, 1500);
@@ -1854,7 +1658,7 @@ const AdminContent = () => {
   };
 
   // ============================================================
-  // OPEN / EDIT / RESET
+  // Open / edit / reset
   // ============================================================
 
   const openAddModal = () => {
@@ -1862,9 +1666,7 @@ const AdminContent = () => {
     resetForm();
 
     const defaultGrade =
-      contentTab === 'tertiary'
-        ? 'tertiary-year-1'
-        : 'grade-8';
+      contentTab === 'tertiary' ? 'tertiary-year-1' : 'grade-8';
 
     setFormData((prev) => ({
       ...prev,
@@ -1876,12 +1678,7 @@ const AdminContent = () => {
   };
 
   const openEditModal = async (subject) => {
-    setContentTab(
-      isTertiaryKey(subject.grade_key)
-        ? 'tertiary'
-        : 'highschool'
-    );
-
+    setContentTab(isTertiaryKey(subject.grade_key) ? 'tertiary' : 'highschool');
     setEditingSubject(subject);
 
     setFormData({
@@ -1894,10 +1691,7 @@ const AdminContent = () => {
       color: subject.color || getDefaultColor(subject.name),
       grade_key: subject.grade_key || '',
       category_id: subject.category_id || '',
-      is_active:
-        subject.is_active !== undefined
-          ? subject.is_active
-          : true,
+      is_active: subject.is_active !== undefined ? subject.is_active : true,
       code: subject.code || '',
       track: subject.track || '',
       semester: subject.semester || '',
@@ -1908,11 +1702,13 @@ const AdminContent = () => {
       year_level: '1ST_YEAR',
     });
 
-    // Clear content from previously opened subjects.
     setBuilderTopics([]);
     setBuilderResources([]);
     setBuilderPapers([]);
     setBuilderMocks([]);
+    setDeletedResourceIds([]);
+    setDeletedPaperIds([]);
+    setDeletedMockIds([]);
 
     setTopicsLoaded(false);
     setLoadFailures([]);
@@ -1925,19 +1721,20 @@ const AdminContent = () => {
 
   const resetForm = () => {
     setFormData(initialForm());
-
     setBuilderTopics([]);
     setBuilderResources([]);
     setBuilderPapers([]);
     setBuilderMocks([]);
-
+    setDeletedResourceIds([]);
+    setDeletedPaperIds([]);
+    setDeletedMockIds([]);
     setTopicsLoaded(true);
     setLoadFailures([]);
     setContentLoading(false);
   };
 
   // ============================================================
-  // DELETE / TOGGLE
+  // Delete / toggle subject
   // ============================================================
 
   const handleDeleteClick = (subject) => {
@@ -1968,13 +1765,9 @@ const AdminContent = () => {
       }
     } catch (error) {
       if (error.message === 'SESSION_EXPIRED') {
-        showError(
-          'Your admin session could not be renewed. Please sign in again.'
-        );
+        showError('Your admin session could not be renewed. Please sign in again.');
       } else {
-        showError(
-          error.message || 'Could not reach the server.'
-        );
+        showError(error.message || 'Could not reach the server.');
       }
     } finally {
       setDeleteLoading(false);
@@ -2010,19 +1803,13 @@ const AdminContent = () => {
         showSuccess('Status updated.');
       } else {
         setShowTogglePopup(false);
-        showError(
-          data.error || 'Could not change status.'
-        );
+        showError(data.error || 'Could not change status.');
       }
     } catch (error) {
       if (error.message === 'SESSION_EXPIRED') {
-        showError(
-          'Your admin session could not be renewed. Please sign in again.'
-        );
+        showError('Your admin session could not be renewed. Please sign in again.');
       } else {
-        showError(
-          error.message || 'Could not reach the server.'
-        );
+        showError(error.message || 'Could not reach the server.');
       }
     } finally {
       setToggleLoading(false);
@@ -2030,119 +1817,40 @@ const AdminContent = () => {
   };
 
   // ============================================================
-  // GRADE BADGES
+  // Grade badges
   // ============================================================
 
   const getGradeBadge = (grade_key) => {
     const target = normGrade(grade_key);
-
-    const g = grades.find(
-      (x) => normGrade(x.key) === target
-    );
+    const g = grades.find((x) => normGrade(x.key) === target);
 
     if (!g) {
-      if (target.includes('8')) {
-        return (
-          <span
-            className="tier-badge"
-            style={{ background: '#10b981' }}
-          >
-            Grade 8
-          </span>
-        );
-      }
+      if (target.includes('8'))
+        return <span className="tier-badge" style={{ background: '#10b981' }}>Grade 8</span>;
+      if (target.includes('9'))
+        return <span className="tier-badge" style={{ background: '#10b981' }}>Grade 9</span>;
+      if (target.includes('10'))
+        return <span className="tier-badge" style={{ background: '#f59e0b' }}>Grade 10</span>;
+      if (target.includes('11'))
+        return <span className="tier-badge" style={{ background: '#f59e0b' }}>Grade 11</span>;
+      if (target.includes('12'))
+        return <span className="tier-badge" style={{ background: '#ef4444' }}>Grade 12</span>;
+      if (target.includes('tertiary'))
+        return <span className="tier-badge" style={{ background: '#4f46e5' }}>Tertiary</span>;
 
-      if (target.includes('9')) {
-        return (
-          <span
-            className="tier-badge"
-            style={{ background: '#10b981' }}
-          >
-            Grade 9
-          </span>
-        );
-      }
-
-      if (target.includes('10')) {
-        return (
-          <span
-            className="tier-badge"
-            style={{ background: '#f59e0b' }}
-          >
-            Grade 10
-          </span>
-        );
-      }
-
-      if (target.includes('11')) {
-        return (
-          <span
-            className="tier-badge"
-            style={{ background: '#f59e0b' }}
-          >
-            Grade 11
-          </span>
-        );
-      }
-
-      if (target.includes('12')) {
-        return (
-          <span
-            className="tier-badge"
-            style={{ background: '#ef4444' }}
-          >
-            Grade 12
-          </span>
-        );
-      }
-
-      if (target.includes('tertiary')) {
-        return (
-          <span
-            className="tier-badge"
-            style={{ background: '#4f46e5' }}
-          >
-            Tertiary
-          </span>
-        );
-      }
-
-      return (
-        <span
-          className="tier-badge"
-          style={{ background: '#6b7280' }}
-        >
-          No Grade
-        </span>
-      );
+      return <span className="tier-badge" style={{ background: '#6b7280' }}>No Grade</span>;
     }
 
     let color = '#10b981';
+    if (g.tier === '10' || g.tier === '11') color = '#f59e0b';
+    if (g.tier === '12') color = '#ef4444';
+    if (g.tier === 'tertiary') color = '#4f46e5';
 
-    if (g.tier === '10' || g.tier === '11') {
-      color = '#f59e0b';
-    }
-
-    if (g.tier === '12') {
-      color = '#ef4444';
-    }
-
-    if (g.tier === 'tertiary') {
-      color = '#4f46e5';
-    }
-
-    return (
-      <span
-        className="tier-badge"
-        style={{ background: color }}
-      >
-        {g.label}
-      </span>
-    );
+    return <span className="tier-badge" style={{ background: color }}>{g.label}</span>;
   };
 
   // ============================================================
-  // FEEDBACK POPUP
+  // Feedback popup
   // ============================================================
 
   const renderFeedback = () => {
@@ -2161,32 +1869,17 @@ const AdminContent = () => {
         style={{ zIndex: 10000 }}
         onClick={closeFeedback}
       >
-        <div
-          className="login-prompt-modal"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <button
-            className="login-prompt-close"
-            onClick={closeFeedback}
-          >
+        <div className="login-prompt-modal" onClick={(e) => e.stopPropagation()}>
+          <button className="login-prompt-close" onClick={closeFeedback}>
             ×
           </button>
 
-          <div className="login-prompt-icon">
-            {iconChar}
-          </div>
-
+          <div className="login-prompt-icon">{iconChar}</div>
           <h3>{feedback.title}</h3>
-
-          <p style={{ whiteSpace: 'pre-line' }}>
-            {feedback.message}
-          </p>
+          <p style={{ whiteSpace: 'pre-line' }}>{feedback.message}</p>
 
           <div className="login-prompt-actions">
-            <button
-              className="login-prompt-btn"
-              onClick={closeFeedback}
-            >
+            <button className="login-prompt-btn" onClick={closeFeedback}>
               Continue
             </button>
           </div>
@@ -2196,7 +1889,7 @@ const AdminContent = () => {
   };
 
   // ============================================================
-  // LOADING SCREEN
+  // Loading screen
   // ============================================================
 
   if (loading) {
@@ -2209,17 +1902,12 @@ const AdminContent = () => {
   }
 
   // ============================================================
-  // SUBJECT LIST VIEW
+  // Subject list view
   // ============================================================
 
   if (viewMode === 'list') {
-    const highschoolCount = subjects.filter(
-      (s) => !isTertiaryKey(s.grade_key)
-    ).length;
-
-    const tertiaryCount = subjects.filter(
-      (s) => isTertiaryKey(s.grade_key)
-    ).length;
+    const highschoolCount = subjects.filter((s) => !isTertiaryKey(s.grade_key)).length;
+    const tertiaryCount = subjects.filter((s) => isTertiaryKey(s.grade_key)).length;
 
     return (
       <div className="admin-content">
@@ -2232,71 +1920,47 @@ const AdminContent = () => {
           </div>
 
           <div className="header-actions">
-            <button
-              className="refresh-btn"
-              onClick={fetchInitialData}
-              title="Refresh"
-            >
+            <button className="refresh-btn" onClick={fetchInitialData} title="Refresh">
               🔄
             </button>
 
-            <button
-              className="add-btn"
-              onClick={openAddModal}
-            >
+            <button className="add-btn" onClick={openAddModal}>
               ➕ Add Subject
             </button>
           </div>
         </div>
 
-        <div
-          className="content-type-toggle"
-          role="tablist"
-          aria-label="Content type"
-        >
+        <div className="content-type-toggle" role="tablist" aria-label="Content type">
           <button
             type="button"
             role="tab"
             aria-selected={contentTab === 'highschool'}
-            className={`content-type-btn ${
-              contentTab === 'highschool' ? 'active' : ''
-            }`}
+            className={`content-type-btn ${contentTab === 'highschool' ? 'active' : ''}`}
             onClick={() => setContentTab('highschool')}
           >
             🏫 Highschool
-            <span className="content-type-count">
-              {highschoolCount}
-            </span>
+            <span className="content-type-count">{highschoolCount}</span>
           </button>
 
           <button
             type="button"
             role="tab"
             aria-selected={contentTab === 'tertiary'}
-            className={`content-type-btn ${
-              contentTab === 'tertiary' ? 'active' : ''
-            }`}
+            className={`content-type-btn ${contentTab === 'tertiary' ? 'active' : ''}`}
             onClick={() => setContentTab('tertiary')}
           >
             🎓 Tertiary
-            <span className="content-type-count">
-              {tertiaryCount}
-            </span>
+            <span className="content-type-count">{tertiaryCount}</span>
           </button>
         </div>
 
         <div className="content-stats">
           <div className="stat-item">
             <span className="stat-number">
-              {contentTab === 'highschool'
-                ? highschoolCount
-                : tertiaryCount}
+              {contentTab === 'highschool' ? highschoolCount : tertiaryCount}
             </span>
-
             <span className="stat-label">
-              {contentTab === 'highschool'
-                ? 'Highschool Subjects'
-                : 'Tertiary Subjects'}
+              {contentTab === 'highschool' ? 'Highschool Subjects' : 'Tertiary Subjects'}
             </span>
           </div>
 
@@ -2306,11 +1970,9 @@ const AdminContent = () => {
                 (s) =>
                   (contentTab === 'highschool'
                     ? !isTertiaryKey(s.grade_key)
-                    : isTertiaryKey(s.grade_key)) &&
-                  s.is_active
+                    : isTertiaryKey(s.grade_key)) && s.is_active
               ).length}
             </span>
-
             <span className="stat-label">Active</span>
           </div>
 
@@ -2320,11 +1982,9 @@ const AdminContent = () => {
                 (s) =>
                   (contentTab === 'highschool'
                     ? !isTertiaryKey(s.grade_key)
-                    : isTertiaryKey(s.grade_key)) &&
-                  !s.is_active
+                    : isTertiaryKey(s.grade_key)) && !s.is_active
               ).length}
             </span>
-
             <span className="stat-label">Inactive</span>
           </div>
         </div>
@@ -2332,7 +1992,6 @@ const AdminContent = () => {
         <div className="content-search">
           <div className="search-wrapper">
             <span className="search-icon">🔍</span>
-
             <input
               type="text"
               className="search-input"
@@ -2349,7 +2008,6 @@ const AdminContent = () => {
             aria-label="Filter by language"
           >
             <option value="all">All languages</option>
-
             {LANGUAGES.map((l) => (
               <option key={l.code} value={l.code}>
                 {l.label}
@@ -2360,16 +2018,8 @@ const AdminContent = () => {
 
         {filteredSubjects.length === 0 ? (
           <div className="content-empty">
-            <p>
-              No {contentTab === 'highschool'
-                ? 'highschool'
-                : 'tertiary'} subjects yet.
-            </p>
-
-            <button
-              className="add-btn"
-              onClick={openAddModal}
-            >
+            <p>No {contentTab === 'highschool' ? 'highschool' : 'tertiary'} subjects yet.</p>
+            <button className="add-btn" onClick={openAddModal}>
               ➕ Add your first subject
             </button>
           </div>
@@ -2382,10 +2032,7 @@ const AdminContent = () => {
                 style={{ borderColor: subject.color }}
               >
                 <div className="subject-card-header">
-                  <div
-                    className="subject-icon"
-                    style={{ background: subject.color }}
-                  >
+                  <div className="subject-icon" style={{ background: subject.color }}>
                     {subject.icon}
                   </div>
 
@@ -2401,15 +2048,9 @@ const AdminContent = () => {
                       </span>
 
                       <span
-                        className={`status-badge ${
-                          subject.is_active
-                            ? 'active'
-                            : 'inactive'
-                        }`}
+                        className={`status-badge ${subject.is_active ? 'active' : 'inactive'}`}
                       >
-                        {subject.is_active
-                          ? '✅ Active'
-                          : '❌ Inactive'}
+                        {subject.is_active ? '✅ Active' : '❌ Inactive'}
                       </span>
                     </div>
                   </div>
@@ -2418,9 +2059,7 @@ const AdminContent = () => {
                 <div className="subject-actions">
                   <button
                     className="action-btn content"
-                    onClick={() =>
-                      navigate(`/admin/content/${subject.id}`)
-                    }
+                    onClick={() => navigate(`/admin/content/${subject.id}`)}
                   >
                     📖 Manage
                   </button>
@@ -2429,9 +2068,7 @@ const AdminContent = () => {
                     className="action-btn toggle"
                     onClick={() => handleToggleClick(subject)}
                   >
-                    {subject.is_active
-                      ? '🔴 Deactivate'
-                      : '🟢 Activate'}
+                    {subject.is_active ? '🔴 Deactivate' : '🟢 Activate'}
                   </button>
 
                   <button
@@ -2458,9 +2095,7 @@ const AdminContent = () => {
             open={showDeletePopup}
             icon="🗑️"
             title="Delete this subject?"
-            onClose={() =>
-              !deleteLoading && setShowDeletePopup(false)
-            }
+            onClose={() => !deleteLoading && setShowDeletePopup(false)}
             buttons={[
               {
                 label: 'Cancel',
@@ -2475,8 +2110,7 @@ const AdminContent = () => {
               },
             ]}
           >
-            <strong>{deleteTarget.name}</strong> will be removed
-            permanently. This can't be undone.
+            <strong>{deleteTarget.name}</strong> will be removed permanently. This can't be undone.
           </PromptModal>
         )}
 
@@ -2484,14 +2118,8 @@ const AdminContent = () => {
           <PromptModal
             open={showTogglePopup}
             icon={toggleTarget.is_active ? '⚠️' : '✅'}
-            title={
-              toggleTarget.is_active
-                ? 'Deactivate this subject?'
-                : 'Activate this subject?'
-            }
-            onClose={() =>
-              !toggleLoading && setShowTogglePopup(false)
-            }
+            title={toggleTarget.is_active ? 'Deactivate this subject?' : 'Activate this subject?'}
+            onClose={() => !toggleLoading && setShowTogglePopup(false)}
             buttons={[
               {
                 label: 'Cancel',
@@ -2522,39 +2150,23 @@ const AdminContent = () => {
   }
 
   // ============================================================
-  // BUILDER VIEW
+  // Builder view
   // ============================================================
 
   const gradeLabel = grades.find(
-    (g) =>
-      normGrade(g.key) === normGrade(formData.grade_key)
+    (g) => normGrade(g.key) === normGrade(formData.grade_key)
   )?.label;
 
-  const saveDisabled =
-    actionLoading ||
-    uploading ||
-    contentLoading;
+  const saveDisabled = actionLoading || uploading || contentLoading;
 
-  // ============================================================
-  // SHARED PAPER / MOCK UPLOAD BUTTONS
-  // ============================================================
-
-  const renderUploads = (
-    item,
-    index,
-    setter,
-    qpType,
-    memoType,
-    qpLabel
-  ) => (
+  // Shared upload buttons.
+  // Saved items are fully editable: inputs are enabled, upload replaces the
+  // existing file, and the ✕ button deletes the item (even if saved).
+  const renderUploads = (item, index, setter, qpType, memoType, qpLabel) => (
     <div className="ac-upload-group">
-      <label
-        className={`ac-upload-btn ${
-          item.paper_url ? 'uploaded' : ''
-        } ${item.saved ? 'locked' : ''}`}
-      >
+      <label className="ac-upload-btn">
         {item.paper_url
-          ? `✅ ${item.paper_name || `${qpLabel} uploaded`}`
+          ? `✅ ${item.paper_name || `${qpLabel} uploaded`} — replace`
           : uploading
             ? '⏳ Uploading…'
             : `📤 Upload ${qpLabel}`}
@@ -2562,21 +2174,15 @@ const AdminContent = () => {
         <input
           type="file"
           accept="application/pdf,.pdf"
-          disabled={uploading || item.saved}
-          onChange={(e) =>
-            handleFileUpload(e, qpType, index)
-          }
+          disabled={uploading}
+          onChange={(e) => handleFileUpload(e, qpType, index, setter)}
           hidden
         />
       </label>
 
-      <label
-        className={`ac-upload-btn ${
-          item.memo_url ? 'uploaded' : ''
-        } ${item.saved ? 'locked' : ''}`}
-      >
+      <label className="ac-upload-btn">
         {item.memo_url
-          ? `✅ ${item.memo_name || 'Memo uploaded'}`
+          ? `✅ ${item.memo_name || 'Memo uploaded'} — replace`
           : uploading
             ? '⏳ Uploading…'
             : '📤 Upload memo'}
@@ -2584,15 +2190,13 @@ const AdminContent = () => {
         <input
           type="file"
           accept="application/pdf,.pdf"
-          disabled={uploading || item.saved}
-          onChange={(e) =>
-            handleFileUpload(e, memoType, index)
-          }
+          disabled={uploading}
+          onChange={(e) => handleFileUpload(e, memoType, index, setter)}
           hidden
         />
       </label>
 
-      {!item.saved && (item.paper_url || item.memo_url) && (
+      {(item.paper_url || item.memo_url) && (
         <button
           type="button"
           className="ac-btn-icon"
@@ -2605,41 +2209,57 @@ const AdminContent = () => {
     </div>
   );
 
+  // Auto-pick a paper slot that does not collide with a saved one.
+  const addNewPaper = () => {
+    const savedKeys = new Set(
+      builderPapers
+        .filter((p) => p.saved)
+        .map(
+          (p) =>
+            `${String(p.year).trim()}-${normalizeSession(p.session)}-${normalizePaperNumber(p.paper)}`
+        )
+    );
+
+    const sessions = ['Nov', 'Jun'];
+    const paperNums = ['P1', 'P2', 'P3'];
+    const currentYear = new Date().getFullYear();
+
+    let candidate = newPaper();
+
+    outer: for (let y = currentYear; y >= currentYear - 10; y--) {
+      for (const s of sessions) {
+        for (const pn of paperNums) {
+          const key = `${y}-${s}-${pn}`;
+          if (!savedKeys.has(key)) {
+            candidate = { ...candidate, year: String(y), session: s, paper: pn };
+            break outer;
+          }
+        }
+      }
+    }
+
+    setBuilderPapers((prev) => [...prev, candidate]);
+  };
+
   return (
     <div className="ac-builder-page">
       <header className="ac-builder-header">
         <div>
           <div className="ac-breadcrumb">
-            Admin / {contentTab === 'tertiary'
-              ? 'Tertiary'
-              : 'Highschool'} /{' '}
-            <span>
-              {editingSubject ? 'Edit subject' : 'Add subject'}
-            </span>
+            Admin / {contentTab === 'tertiary' ? 'Tertiary' : 'Highschool'} /{' '}
+            <span>{editingSubject ? 'Edit subject' : 'Add subject'}</span>
           </div>
 
           <h1>
-            {editingSubject
-              ? 'Edit subject'
-              : 'Add subject content'}{' '}
-
-            {editingSubject && (
-              <span className="ac-status-badge published">
-                Published
-              </span>
-            )}
+            {editingSubject ? 'Edit subject' : 'Add subject content'}{' '}
+            {editingSubject && <span className="ac-status-badge published">Published</span>}
           </h1>
 
-          <p>
-            Everything here feeds the student Subjects page.
-          </p>
+          <p>Everything here feeds the student Subjects page.</p>
         </div>
 
         <div className="ac-header-actions">
-          <button
-            className="ac-btn-secondary"
-            onClick={() => setViewMode('list')}
-          >
+          <button className="ac-btn-secondary" onClick={() => setViewMode('list')}>
             Cancel
           </button>
 
@@ -2667,47 +2287,36 @@ const AdminContent = () => {
         </div>
       )}
 
-      {!contentLoading &&
-        loadFailures.length > 0 &&
-        editingSubject && (
-          <div className="ac-banner warn">
-            <span className="ac-banner-text">
-              ⚠️ Couldn't load: {loadFailures.join(', ')}.
-              What you see below is incomplete.
+      {!contentLoading && loadFailures.length > 0 && editingSubject && (
+        <div className="ac-banner warn">
+          <span className="ac-banner-text">
+            ⚠️ Couldn't load: {loadFailures.join(', ')}. What you see below is incomplete.
+            {loadFailures.includes('topics')
+              ? ' Existing topics will not be removed when you save.'
+              : ''}
+          </span>
 
-              {loadFailures.includes('topics')
-                ? ' Existing topics will not be removed when you save.'
-                : ''}
-            </span>
-
-            <button
-              type="button"
-              className="ac-btn-secondary"
-              onClick={() =>
-                loadExistingContent(editingSubject.id)
-              }
-              disabled={contentLoading}
-            >
-              Retry
-            </button>
-          </div>
-        )}
+          <button
+            type="button"
+            className="ac-btn-secondary"
+            onClick={() => loadExistingContent(editingSubject.id)}
+            disabled={contentLoading}
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       <div className="ac-layout">
         <nav className="ac-nav">
           {SECTIONS.map((sec, idx) => {
-            const issues = otherIssues.filter(
-              (i) => i.sec === sec.id
-            );
+            const issues = otherIssues.filter((i) => i.sec === sec.id);
 
             const hasErr =
-              (sec.id === 'basics' &&
-                missingFields.length > 0) ||
+              (sec.id === 'basics' && missingFields.length > 0) ||
               issues.some((i) => i.level === 'error');
 
-            const hasWarn = issues.some(
-              (i) => i.level === 'warn'
-            );
+            const hasWarn = issues.some((i) => i.level === 'warn');
 
             let badgeCls = 'ok';
             let badgeText = 'Done';
@@ -2734,36 +2343,21 @@ const AdminContent = () => {
             return (
               <button
                 key={sec.id}
-                className={`ac-nav-btn ${
-                  activeSection === sec.id ? 'active' : ''
-                }`}
+                className={`ac-nav-btn ${activeSection === sec.id ? 'active' : ''}`}
                 onClick={() => setActiveSection(sec.id)}
               >
-                <span className="ac-nav-num">
-                  {idx + 1}
-                </span>
-
-                <span style={{ flex: 1 }}>
-                  {sec.label}
-                </span>
-
-                <span className={`ac-nav-badge ${badgeCls}`}>
-                  {badgeText}
-                </span>
+                <span className="ac-nav-num">{idx + 1}</span>
+                <span style={{ flex: 1 }}>{sec.label}</span>
+                <span className={`ac-nav-badge ${badgeCls}`}>{badgeText}</span>
               </button>
             );
           })}
 
           <div className="ac-progress-card">
             <h4>Completeness</h4>
-
             <div className="ac-progress-track">
-              <div
-                className="ac-progress-fill"
-                style={{ width: `${completeness}%` }}
-              />
+              <div className="ac-progress-fill" style={{ width: `${completeness}%` }} />
             </div>
-
             <div className="ac-progress-text">
               {errorCount === 0
                 ? 'Ready to publish.'
@@ -2773,29 +2367,23 @@ const AdminContent = () => {
         </nav>
 
         <main className="ac-form-area">
-
           {/* 1. BASIC INFO */}
           {activeSection === 'basics' && (
             <div className="ac-section-panel">
               <h2>Basic info</h2>
 
               <p className="ac-subtitle">
-                Start with who this is for. Students find subjects
-                by language and grade, then see the name and
-                description on the subject card.
+                Start with who this is for. Students find subjects by language and grade,
+                then see the name and description on the subject card.
               </p>
 
               <div className="ac-form-grid">
                 <div className="ac-field">
                   <label>Content language *</label>
-
                   <select
                     value={formData.language}
                     onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        language: e.target.value,
-                      })
+                      setFormData({ ...formData, language: e.target.value })
                     }
                   >
                     {LANGUAGES.map((l) => (
@@ -2804,34 +2392,23 @@ const AdminContent = () => {
                       </option>
                     ))}
                   </select>
-
                   <p className="ac-hint">
-                    The language the lessons, papers and memos
-                    are written in. The same subject in another
-                    language is a separate entry.
+                    The language the lessons, papers and memos are written in.
+                    The same subject in another language is a separate entry.
                   </p>
                 </div>
 
                 <div className="ac-field">
                   <label>Grade *</label>
-
                   <select
                     value={formData.grade_key}
                     onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        grade_key: e.target.value,
-                      })
+                      setFormData({ ...formData, grade_key: e.target.value })
                     }
                   >
-                    <option value="" disabled>
-                      Select a grade…
-                    </option>
-
+                    <option value="" disabled>Select a grade…</option>
                     {gradeOptions.map((g) => (
-                      <option key={g.key} value={g.key}>
-                        {g.label}
-                      </option>
+                      <option key={g.key} value={g.key}>{g.label}</option>
                     ))}
                   </select>
                 </div>
@@ -2840,39 +2417,24 @@ const AdminContent = () => {
               <div className="ac-form-grid">
                 <div className="ac-field">
                   <label>Category *</label>
-
                   <select
                     value={formData.category_id}
                     onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        category_id: e.target.value,
-                      })
+                      setFormData({ ...formData, category_id: e.target.value })
                     }
                   >
-                    <option value="" disabled>
-                      Select a category…
-                    </option>
-
+                    <option value="" disabled>Select a category…</option>
                     {categories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
+                      <option key={c.id} value={c.id}>{c.name}</option>
                     ))}
                   </select>
                 </div>
 
                 <div className="ac-field">
                   <label>Subject name *</label>
-
                   <input
                     value={formData.name}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        name: e.target.value,
-                      })
-                    }
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     placeholder="e.g. Physical Sciences"
                   />
                 </div>
@@ -2880,24 +2442,15 @@ const AdminContent = () => {
 
               <div className="ac-field">
                 <label>URL slug (automatic)</label>
-
-                <input
-                  value={formData.slug}
-                  readOnly
-                  className="ac-readonly"
-                />
+                <input value={formData.slug} readOnly className="ac-readonly" />
               </div>
 
               <div className="ac-field">
                 <label>Short description</label>
-
                 <textarea
                   value={formData.description}
                   onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      description: e.target.value,
-                    })
+                    setFormData({ ...formData, description: e.target.value })
                   }
                   placeholder="Shown on the subject card."
                   rows={3}
@@ -2907,15 +2460,9 @@ const AdminContent = () => {
               <div className="ac-form-grid">
                 <div className="ac-field">
                   <label>Icon (emoji)</label>
-
                   <input
                     value={formData.icon}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        icon: e.target.value,
-                      })
-                    }
+                    onChange={(e) => setFormData({ ...formData, icon: e.target.value })}
                     placeholder="e.g. ⚗️"
                     maxLength={2}
                   />
@@ -2923,22 +2470,14 @@ const AdminContent = () => {
 
                 <div className="ac-field">
                   <label>Accent colour</label>
-
                   <div className="ac-colors">
                     {DEFAULT_COLORS.map((c) => (
                       <button
                         key={c}
                         type="button"
-                        className={`ac-color-swatch ${
-                          formData.color === c ? 'active' : ''
-                        }`}
+                        className={`ac-color-swatch ${formData.color === c ? 'active' : ''}`}
                         style={{ background: c }}
-                        onClick={() =>
-                          setFormData({
-                            ...formData,
-                            color: c,
-                          })
-                        }
+                        onClick={() => setFormData({ ...formData, color: c })}
                       />
                     ))}
                   </div>
@@ -2951,35 +2490,23 @@ const AdminContent = () => {
           {activeSection === 'topics' && (
             <div className="ac-section-panel">
               <h2>Topics</h2>
-
               <p className="ac-subtitle">
-                The chapters students open from View topics.
-                Add topics first, then attach lesson resources
-                to them in the next step.
+                The chapters students open from View topics. Add topics first,
+                then attach lesson resources to them in the next step.
               </p>
 
               <div className="ac-inline-add">
                 <input
                   value={newTopicName}
-                  onChange={(e) =>
-                    setNewTopicName(e.target.value)
-                  }
+                  onChange={(e) => setNewTopicName(e.target.value)}
                   placeholder="Topic name"
                 />
-
                 <input
                   value={newTopicDesc}
-                  onChange={(e) =>
-                    setNewTopicDesc(e.target.value)
-                  }
+                  onChange={(e) => setNewTopicDesc(e.target.value)}
                   placeholder="Description (optional)"
                 />
-
-                <button
-                  type="button"
-                  className="ac-btn-primary"
-                  onClick={addTopicToBuilder}
-                >
+                <button type="button" className="ac-btn-primary" onClick={addTopicToBuilder}>
                   ➕ Add
                 </button>
               </div>
@@ -2987,26 +2514,17 @@ const AdminContent = () => {
               <div className="ac-list">
                 {builderTopics.map((t, i) => (
                   <div key={t.id} className="ac-list-row">
-                    <span className="ac-row-num">
-                      {i + 1}
-                    </span>
-
+                    <span className="ac-row-num">{i + 1}</span>
                     <span className="ac-row-main">
                       {t.name}
-
                       {t.description && (
-                        <small style={{ color: '#9a9ab8' }}>
-                          {' '}— {t.description}
-                        </small>
+                        <small style={{ color: '#9a9ab8' }}> — {t.description}</small>
                       )}
                     </span>
-
                     <button
                       type="button"
                       className="ac-btn-icon"
-                      onClick={() =>
-                        removeTopicFromBuilder(t.id)
-                      }
+                      onClick={() => removeTopicFromBuilder(t.id)}
                     >
                       ✕
                     </button>
@@ -3015,92 +2533,62 @@ const AdminContent = () => {
 
                 {builderTopics.length === 0 && (
                   <p className="ac-muted-text">
-                    {contentLoading
-                      ? 'Loading topics…'
-                      : 'No topics yet.'}
+                    {contentLoading ? 'Loading topics…' : 'No topics yet.'}
                   </p>
                 )}
               </div>
             </div>
           )}
 
-          {/* 3. LESSON RESOURCES */}
+          {/* 3. RESOURCES */}
           {activeSection === 'resources' && (
             <div className="ac-section-panel">
               <h2>Lesson resources</h2>
-
               <p className="ac-subtitle">
-                PDF notes and videos for the lessons. Link each
-                one to a topic so students find it in the right place.
+                PDF notes and videos for the lessons. Link each one to a topic
+                so students find it in the right place.
               </p>
 
               <div className="ac-list">
-                {builderResources.map((r) => {
-                  const topicName = builderTopics.find(
-                    (t) => t.id === r.topicLocalId
-                  )?.name;
+                {builderResources.map((r, i) => {
+                  const topicName = builderTopics.find((t) => t.id === r.topicLocalId)?.name;
 
                   return (
                     <div key={r.id} className="ac-list-row">
                       <span>{getResourceIcon(r.type)}</span>
+                      <span className="ac-row-main">{r.name}</span>
+                      {topicName && <span className="ac-builder-tag">{topicName}</span>}
+                      <span className="ac-builder-tag">{r.type}</span>
 
-                      <span className="ac-row-main">
-                        {r.name}
-                      </span>
+                      {/* Saved items keep the "Saved" tag but are still editable/deletable */}
+                      {r.saved && <span className="ac-saved-tag">Saved</span>}
 
-                      {topicName && (
-                        <span className="ac-builder-tag">
-                          {topicName}
-                        </span>
-                      )}
-
-                      <span className="ac-builder-tag">
-                        {r.type}
-                      </span>
-
-                      {r.saved ? (
-                        <span className="ac-saved-tag">
-                          Saved
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="ac-btn-icon"
-                          onClick={() =>
-                            setBuilderResources((prev) =>
-                              prev.filter((x) => x.id !== r.id)
-                            )
-                          }
-                        >
-                          ✕
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        className="ac-btn-icon"
+                        title={r.saved ? 'Delete saved resource' : 'Remove'}
+                        onClick={() => removeResourceAt(i)}
+                      >
+                        ✕
+                      </button>
                     </div>
                   );
                 })}
 
                 {builderResources.length === 0 && (
-                  <p className="ac-muted-text">
-                    No lesson resources yet.
-                  </p>
+                  <p className="ac-muted-text">No lesson resources yet.</p>
                 )}
               </div>
 
-              <button
-                type="button"
-                className="ac-btn-dashed"
-                onClick={openResourcePopup}
-              >
+              <button type="button" className="ac-btn-dashed" onClick={openResourcePopup}>
                 ➕ Add resource (PDF / Video)
               </button>
 
               {builderResources.some((r) => r.saved) && (
-                <p
-                  className="ac-hint"
-                  style={{ marginTop: 12 }}
-                >
-                  Resources marked Saved are already live.
-                  Edit or remove them from the subject's Manage page.
+                <p className="ac-hint" style={{ marginTop: 12 }}>
+                  Saved resources can be edited via the Manage page or deleted here.
+                  Deleting a saved resource takes effect when you press{' '}
+                  <strong>{publishLabel}</strong>.
                 </p>
               )}
             </div>
@@ -3110,65 +2598,42 @@ const AdminContent = () => {
           {activeSection === 'papers' && (
             <div className="ac-section-panel">
               <h2>Past papers</h2>
-
               <p className="ac-subtitle">
-                Official exam papers from earlier years.
-                Upload the question paper and, if you have it,
-                the memo (marking guideline).
+                Official exam papers from earlier years. Upload the question paper
+                and, if you have it, the memo (marking guideline).
               </p>
 
               <div className="ac-list">
                 {builderPapers.map((p, i) => (
-                  <div
-                    key={p.id || i}
-                    className="ac-list-row ac-paper-row"
-                  >
+                  <div key={p.id || i} className="ac-list-row ac-paper-row">
                     <div className="ac-row-head">
                       <span className="ac-row-title">
-                        {p.year}{' '}
-                        {p.session === 'Jun'
-                          ? 'June'
-                          : 'November'}{' '}
-                        · Paper {String(p.paper).replace('P', '')}
+                        {p.year} {p.session === 'Jun' ? 'June' : 'November'} ·
+                        Paper {String(p.paper).replace('P', '')}
                       </span>
 
-                      {p.saved ? (
-                        <span className="ac-saved-tag">
-                          Saved
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="ac-btn-icon danger"
-                          title="Remove"
-                          onClick={() =>
-                            setBuilderPapers((prev) =>
-                              prev.filter((_, idx) => idx !== i)
-                            )
-                          }
-                        >
-                          ✕
-                        </button>
-                      )}
+                      {p.saved && <span className="ac-saved-tag">Saved</span>}
+
+                      <button
+                        type="button"
+                        className="ac-btn-icon danger"
+                        title={p.saved ? 'Delete saved paper' : 'Remove'}
+                        onClick={() => removePaperAt(i)}
+                      >
+                        ✕
+                      </button>
                     </div>
 
                     <div className="ac-mini-grid three">
                       <div className="ac-mini">
                         <label>Exam year</label>
-
                         <input
                           type="number"
                           min="1990"
                           max="2100"
                           value={p.year}
-                          disabled={p.saved}
                           onChange={(e) =>
-                            updateArrayItem(
-                              setBuilderPapers,
-                              i,
-                              'year',
-                              e.target.value
-                            )
+                            updateArrayItem(setBuilderPapers, i, 'year', e.target.value)
                           }
                           placeholder="e.g. 2024"
                         />
@@ -3176,17 +2641,10 @@ const AdminContent = () => {
 
                       <div className="ac-mini">
                         <label>Exam session</label>
-
                         <select
-                          value={p.session}
-                          disabled={p.saved}
+                          value={normalizeSession(p.session)}
                           onChange={(e) =>
-                            updateArrayItem(
-                              setBuilderPapers,
-                              i,
-                              'session',
-                              e.target.value
-                            )
+                            updateArrayItem(setBuilderPapers, i, 'session', e.target.value)
                           }
                         >
                           <option value="Nov">November</option>
@@ -3196,17 +2654,10 @@ const AdminContent = () => {
 
                       <div className="ac-mini">
                         <label>Paper</label>
-
                         <select
-                          value={p.paper}
-                          disabled={p.saved}
+                          value={normalizePaperNumber(p.paper)}
                           onChange={(e) =>
-                            updateArrayItem(
-                              setBuilderPapers,
-                              i,
-                              'paper',
-                              e.target.value
-                            )
+                            updateArrayItem(setBuilderPapers, i, 'paper', e.target.value)
                           }
                         >
                           <option value="P1">Paper 1</option>
@@ -3228,84 +2679,52 @@ const AdminContent = () => {
                 ))}
 
                 {builderPapers.length === 0 && (
-                  <p className="ac-muted-text">
-                    No past papers yet.
-                  </p>
+                  <p className="ac-muted-text">No past papers yet.</p>
                 )}
               </div>
 
-              <button
-                type="button"
-                className="ac-btn-dashed"
-                onClick={() =>
-                  setBuilderPapers((prev) => [
-                    ...prev,
-                    newPaper(),
-                  ])
-                }
-              >
+              <button type="button" className="ac-btn-dashed" onClick={addNewPaper}>
                 ➕ Add past paper
               </button>
             </div>
           )}
 
-          {/* 5. MOCK EXAMS */}
+          {/* 5. MOCKS */}
           {activeSection === 'mocks' && (
             <div className="ac-section-panel">
               <h2>Mock exams</h2>
-
               <p className="ac-subtitle">
-                Practice exams written by EduSpantech.
-                Students sit them under exam conditions, so set
-                how long they have and what they are marked out of.
+                Practice exams written by EduSpantech. Students sit them under exam
+                conditions, so set how long they have and what they are marked out of.
               </p>
 
               <div className="ac-list">
                 {builderMocks.map((m, i) => (
-                  <div
-                    key={m.id || i}
-                    className="ac-list-row ac-paper-row"
-                  >
+                  <div key={m.id || i} className="ac-list-row ac-paper-row">
                     <div className="ac-row-head">
                       <span className="ac-row-title">
-                        {m.title?.trim() ||
-                          `Mock exam ${i + 1}`}
+                        {m.title?.trim() || `Mock exam ${i + 1}`}
                       </span>
 
-                      {m.saved ? (
-                        <span className="ac-saved-tag">
-                          Saved
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="ac-btn-icon danger"
-                          title="Remove"
-                          onClick={() =>
-                            setBuilderMocks((prev) =>
-                              prev.filter((_, idx) => idx !== i)
-                            )
-                          }
-                        >
-                          ✕
-                        </button>
-                      )}
+                      {m.saved && <span className="ac-saved-tag">Saved</span>}
+
+                      <button
+                        type="button"
+                        className="ac-btn-icon danger"
+                        title={m.saved ? 'Delete saved mock' : 'Remove'}
+                        onClick={() => removeMockAt(i)}
+                      >
+                        ✕
+                      </button>
                     </div>
 
                     <div className="ac-mini-grid mock">
                       <div className="ac-mini wide">
                         <label>Mock exam title</label>
-
                         <input
                           value={m.title}
-                          disabled={m.saved}
                           onChange={(e) =>
-                            updateArrayItem(
-                              setBuilderMocks,
-                              i,
-                              'title',
-                              e.target.value
-                            )
+                            updateArrayItem(setBuilderMocks, i, 'title', e.target.value)
                           }
                           placeholder="e.g. Mathematics Mock Exam 1"
                         />
@@ -3313,17 +2732,10 @@ const AdminContent = () => {
 
                       <div className="ac-mini">
                         <label>Paper</label>
-
                         <select
-                          value={m.paper}
-                          disabled={m.saved}
+                          value={normalizePaperNumber(m.paper)}
                           onChange={(e) =>
-                            updateArrayItem(
-                              setBuilderMocks,
-                              i,
-                              'paper',
-                              e.target.value
-                            )
+                            updateArrayItem(setBuilderMocks, i, 'paper', e.target.value)
                           }
                         >
                           <option value="P1">Paper 1</option>
@@ -3334,48 +2746,32 @@ const AdminContent = () => {
 
                       <div className="ac-mini">
                         <label>Time allowed</label>
-
                         <div className="ac-unit-input">
                           <input
                             type="number"
                             min="1"
                             value={m.duration}
-                            disabled={m.saved}
                             onChange={(e) =>
-                              updateArrayItem(
-                                setBuilderMocks,
-                                i,
-                                'duration',
-                                e.target.value
-                              )
+                              updateArrayItem(setBuilderMocks, i, 'duration', e.target.value)
                             }
                             placeholder="e.g. 180"
                           />
-
                           <span>minutes</span>
                         </div>
                       </div>
 
                       <div className="ac-mini">
                         <label>Total marks</label>
-
                         <div className="ac-unit-input">
                           <input
                             type="number"
                             min="1"
                             value={m.marks}
-                            disabled={m.saved}
                             onChange={(e) =>
-                              updateArrayItem(
-                                setBuilderMocks,
-                                i,
-                                'marks',
-                                e.target.value
-                              )
+                              updateArrayItem(setBuilderMocks, i, 'marks', e.target.value)
                             }
                             placeholder="e.g. 150"
                           />
-
                           <span>marks</span>
                         </div>
                       </div>
@@ -3393,21 +2789,14 @@ const AdminContent = () => {
                 ))}
 
                 {builderMocks.length === 0 && (
-                  <p className="ac-muted-text">
-                    No mock exams yet.
-                  </p>
+                  <p className="ac-muted-text">No mock exams yet.</p>
                 )}
               </div>
 
               <button
                 type="button"
                 className="ac-btn-dashed"
-                onClick={() =>
-                  setBuilderMocks((prev) => [
-                    ...prev,
-                    newMock(),
-                  ])
-                }
+                onClick={() => setBuilderMocks((prev) => [...prev, newMock()])}
               >
                 ➕ Add mock exam
               </button>
@@ -3418,63 +2807,36 @@ const AdminContent = () => {
           {activeSection === 'access' && (
             <div className="ac-section-panel">
               <h2>Access and visibility</h2>
-
               <p className="ac-subtitle">
                 Who can open this subject, and when it goes live.
               </p>
 
-              <span className="ac-field-label">
-                Plans that can open it
-              </span>
+              <span className="ac-field-label">Plans that can open it</span>
 
               <div className="ac-plan-list">
                 {plans.length === 0 ? (
-                  <p className="ac-muted-text">
-                    No plans configured yet.
-                  </p>
+                  <p className="ac-muted-text">No plans configured yet.</p>
                 ) : (
                   plans.map((plan) => {
-                    const key =
-                      plan.tier ||
-                      plan.key ||
-                      plan.id;
-
-                    const checked =
-                      formData.allowed_plans.includes(key);
+                    const key = plan.tier || plan.key || plan.id;
+                    const checked = formData.allowed_plans.includes(key);
 
                     return (
-                      <label
-                        key={plan.id}
-                        className="ac-checkbox-card"
-                      >
+                      <label key={plan.id} className="ac-checkbox-card">
                         <input
                           type="checkbox"
                           checked={checked}
                           onChange={(e) => {
                             const next = e.target.checked
-                              ? [
-                                  ...formData.allowed_plans,
-                                  key,
-                                ]
-                              : formData.allowed_plans.filter(
-                                  (t) => t !== key
-                                );
+                              ? [...formData.allowed_plans, key]
+                              : formData.allowed_plans.filter((t) => t !== key);
 
-                            setFormData({
-                              ...formData,
-                              allowed_plans: next,
-                            });
+                            setFormData({ ...formData, allowed_plans: next });
                           }}
                         />
-
                         <div>
                           <b>{plan.name}</b>
-
-                          {plan.price != null && (
-                            <small>
-                              {' '}R{plan.price}/month
-                            </small>
-                          )}
+                          {plan.price != null && <small> R{plan.price}/month</small>}
                         </div>
                       </label>
                     );
@@ -3482,26 +2844,15 @@ const AdminContent = () => {
                 )}
               </div>
 
-              <div
-                style={{
-                  marginTop: 24,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 12,
-                }}
-              >
+              <div style={{ marginTop: 24, display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <label className="ac-checkbox">
                   <input
                     type="checkbox"
                     checked={formData.is_active}
                     onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        is_active: e.target.checked,
-                      })
+                      setFormData({ ...formData, is_active: e.target.checked })
                     }
                   />
-
                   <span>Active, visible to students</span>
                 </label>
 
@@ -3510,13 +2861,9 @@ const AdminContent = () => {
                     type="checkbox"
                     checked={formData.soon}
                     onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        soon: e.target.checked,
-                      })
+                      setFormData({ ...formData, soon: e.target.checked })
                     }
                   />
-
                   <span>Past papers coming soon</span>
                 </label>
               </div>
@@ -3527,26 +2874,17 @@ const AdminContent = () => {
           {activeSection === 'review' && (
             <div className="ac-section-panel">
               <h2>Review and publish</h2>
-
-              <p className="ac-subtitle">
-                A last look at what will go live.
-              </p>
+              <p className="ac-subtitle">A last look at what will go live.</p>
 
               <div className="ac-review-grid">
                 <div className="ac-review-item">
                   <dt>Type</dt>
-                  <dd>
-                    {contentTab === 'tertiary'
-                      ? 'Tertiary'
-                      : 'Highschool'}
-                  </dd>
+                  <dd>{contentTab === 'tertiary' ? 'Tertiary' : 'Highschool'}</dd>
                 </div>
-
                 <div className="ac-review-item">
                   <dt>Language</dt>
                   <dd>{getLanguageLabel(formData.language)}</dd>
                 </div>
-
                 <div className="ac-review-item">
                   <dt>Subject</dt>
                   <dd>
@@ -3554,76 +2892,52 @@ const AdminContent = () => {
                     {gradeLabel ? ` — ${gradeLabel}` : ''}
                   </dd>
                 </div>
-
                 <div className="ac-review-item">
                   <dt>Category</dt>
                   <dd>
-                    {categories.find(
-                      (c) => c.id === formData.category_id
-                    )?.name || '—'}
+                    {categories.find((c) => c.id === formData.category_id)?.name || '—'}
                   </dd>
                 </div>
-
                 <div className="ac-review-item">
                   <dt>Topics</dt>
                   <dd>{builderTopics.length}</dd>
                 </div>
-
                 <div className="ac-review-item">
                   <dt>Lesson resources</dt>
                   <dd>{builderResources.length}</dd>
                 </div>
-
                 <div className="ac-review-item">
                   <dt>Past papers</dt>
                   <dd>{builderPapers.length}</dd>
                 </div>
-
                 <div className="ac-review-item">
                   <dt>Mock exams</dt>
                   <dd>{builderMocks.length}</dd>
                 </div>
-
                 <div className="ac-review-item">
                   <dt>Available on</dt>
                   <dd>{formData.allowed_plans.length} plans</dd>
                 </div>
-
                 <div className="ac-review-item">
                   <dt>Visibility</dt>
-                  <dd>
-                    {formData.is_active ? 'Active' : 'Draft'}
-                  </dd>
+                  <dd>{formData.is_active ? 'Active' : 'Draft'}</dd>
                 </div>
-
                 <div className="ac-review-item">
                   <dt>URL</dt>
                   <dd>/subjects/{formData.slug}</dd>
                 </div>
               </div>
 
-              <h3
-                style={{
-                  fontSize: 14,
-                  color: '#fff',
-                  marginBottom: 12,
-                }}
-              >
+              <h3 style={{ fontSize: 14, color: '#fff', marginBottom: 12 }}>
                 Things to fix or check
               </h3>
 
               <div className="ac-issue-list">
-                {missingFields.length === 0 &&
-                  otherIssues.length === 0 && (
-                    <p
-                      style={{
-                        color: '#22c55e',
-                        fontWeight: 600,
-                      }}
-                    >
-                      All checks passed. Ready to publish.
-                    </p>
-                  )}
+                {missingFields.length === 0 && otherIssues.length === 0 && (
+                  <p style={{ color: '#22c55e', fontWeight: 600 }}>
+                    All checks passed. Ready to publish.
+                  </p>
+                )}
 
                 {missingFields.map((m, i) => (
                   <div
@@ -3632,14 +2946,8 @@ const AdminContent = () => {
                     onClick={() => setActiveSection('basics')}
                   >
                     <span className="ac-tag error">Fix</span>
-
-                    <span className="ac-issue-msg">
-                      Please add a {m}.
-                    </span>
-
-                    <span className="ac-issue-where">
-                      Basic info
-                    </span>
+                    <span className="ac-issue-msg">Please add a {m}.</span>
+                    <span className="ac-issue-where">Basic info</span>
                   </div>
                 ))}
 
@@ -3652,15 +2960,9 @@ const AdminContent = () => {
                     <span className={`ac-tag ${iss.level}`}>
                       {iss.level === 'error' ? 'Fix' : 'Check'}
                     </span>
-
-                    <span className="ac-issue-msg">
-                      {iss.msg}
-                    </span>
-
+                    <span className="ac-issue-msg">{iss.msg}</span>
                     <span className="ac-issue-where">
-                      {SECTIONS.find(
-                        (s) => s.id === iss.sec
-                      )?.label}
+                      {SECTIONS.find((s) => s.id === iss.sec)?.label}
                     </span>
                   </div>
                 ))}
@@ -3668,7 +2970,7 @@ const AdminContent = () => {
             </div>
           )}
 
-          {/* SECTION NAVIGATION */}
+          {/* PAGER */}
           <div className="ac-pager">
             <button
               type="button"
@@ -3676,11 +2978,7 @@ const AdminContent = () => {
               disabled={activeSection === 'basics'}
               onClick={() =>
                 setActiveSection(
-                  SECTIONS[
-                    SECTIONS.findIndex(
-                      (s) => s.id === activeSection
-                    ) - 1
-                  ].id
+                  SECTIONS[SECTIONS.findIndex((s) => s.id === activeSection) - 1].id
                 )
               }
             >
@@ -3702,11 +3000,7 @@ const AdminContent = () => {
                 className="ac-btn-secondary"
                 onClick={() =>
                   setActiveSection(
-                    SECTIONS[
-                      SECTIONS.findIndex(
-                        (s) => s.id === activeSection
-                      ) + 1
-                    ].id
+                    SECTIONS[SECTIONS.findIndex((s) => s.id === activeSection) + 1].id
                   )
                 }
               >
@@ -3716,10 +3010,7 @@ const AdminContent = () => {
           </div>
         </main>
 
-        {/* ====================================================
-            LIVE PREVIEW
-        ==================================================== */}
-
+        {/* LIVE PREVIEW */}
         <aside className="ac-preview">
           <div className="ac-preview-header">
             <h3>Live preview</h3>
@@ -3727,19 +3018,14 @@ const AdminContent = () => {
             <div className="ac-toggle-group">
               <button
                 type="button"
-                className={`ac-toggle-btn ${
-                  previewMode === 'open' ? 'active' : ''
-                }`}
+                className={`ac-toggle-btn ${previewMode === 'open' ? 'active' : ''}`}
                 onClick={() => setPreviewMode('open')}
               >
                 Plan includes it
               </button>
-
               <button
                 type="button"
-                className={`ac-toggle-btn ${
-                  previewMode === 'locked' ? 'active' : ''
-                }`}
+                className={`ac-toggle-btn ${previewMode === 'locked' ? 'active' : ''}`}
                 onClick={() => setPreviewMode('locked')}
               >
                 Locked view
@@ -3755,15 +3041,9 @@ const AdminContent = () => {
             }}
           >
             <div className="ac-pv-top">
-              <span className="ac-pv-icon">
-                {formData.icon || '📚'}
-              </span>
-
+              <span className="ac-pv-icon">{formData.icon || '📚'}</span>
               <span className="ac-pv-tags">
-                <span className="ac-pv-grade">
-                  {gradeLabel || 'Grade ?'}
-                </span>
-
+                <span className="ac-pv-grade">{gradeLabel || 'Grade ?'}</span>
                 <span className="ac-pv-grade lang">
                   {getLanguageLabel(formData.language)}
                 </span>
@@ -3771,31 +3051,21 @@ const AdminContent = () => {
             </div>
 
             <h4>{formData.name || 'Subject name'}</h4>
-
-            <p>
-              {formData.description || 'Description…'}
-            </p>
+            <p>{formData.description || 'Description…'}</p>
 
             <dl className="ac-pv-stats">
               <div>
                 <dt>Past papers</dt>
                 <dd>{builderPapers.length}</dd>
               </div>
-
               <div>
                 <dt>Topics</dt>
                 <dd>{builderTopics.length}</dd>
               </div>
-
               <div>
                 <dt>Memos</dt>
-                <dd>
-                  {builderPapers.filter(
-                    (p) => p.memo_url
-                  ).length}
-                </dd>
+                <dd>{builderPapers.filter((p) => p.memo_url).length}</dd>
               </div>
-
               <div>
                 <dt>Mock exams</dt>
                 <dd>{builderMocks.length}</dd>
@@ -3804,164 +3074,81 @@ const AdminContent = () => {
 
             <div className="ac-pv-footer">
               {previewMode === 'locked' ? (
-                <span style={{ color: '#fbbf24' }}>
-                  🔒 Upgrade to open
-                </span>
+                <span style={{ color: '#fbbf24' }}>🔒 Upgrade to open</span>
               ) : (
                 <span>View topics →</span>
               )}
             </div>
           </div>
 
-          {/* PAST PAPERS HUB */}
-          <div
-            className="ac-panel"
-            style={{ padding: 16, marginTop: 16 }}
-          >
-            <h3
-              style={{
-                fontSize: 13,
-                color: '#fff',
-                marginBottom: 8,
-              }}
-            >
+          <div className="ac-panel" style={{ padding: 16, marginTop: 16 }}>
+            <h3 style={{ fontSize: 13, color: '#fff', marginBottom: 8 }}>
               Past papers hub
             </h3>
-
-            <p
-              style={{
-                fontSize: 11,
-                color: '#9a9ab8',
-                marginBottom: 12,
-              }}
-            >
+            <p style={{ fontSize: 11, color: '#9a9ab8', marginBottom: 12 }}>
               Newest papers. Greyed links are missing.
             </p>
 
             <div className="ac-hub-list">
               {builderPapers.slice(0, 4).map((p, i) => (
-                <div
-                  key={p.id || i}
-                  className="ac-hub-item"
-                >
+                <div key={p.id || i} className="ac-hub-item">
                   <span>
-                    <span className="ac-hub-year">
-                      {p.year}
-                    </span>{' '}
-
-                    <span className="ac-hub-paper">
-                      {p.paper}
-                    </span>{' '}
-
-                    <span className="ac-tag sm">
-                      {p.session}
-                    </span>
+                    <span className="ac-hub-year">{p.year}</span>{' '}
+                    <span className="ac-hub-paper">{p.paper}</span>{' '}
+                    <span className="ac-tag sm">{p.session}</span>
                   </span>
 
                   <span className="ac-hub-links">
-                    <span className={p.paper_url ? '' : 'grey'}>
-                      Question paper
-                    </span>
-
+                    <span className={p.paper_url ? '' : 'grey'}>Question paper</span>
                     {' | '}
-
-                    <span className={p.memo_url ? '' : 'grey'}>
-                      Memo
-                    </span>
+                    <span className={p.memo_url ? '' : 'grey'}>Memo</span>
                   </span>
                 </div>
               ))}
 
               {builderPapers.length === 0 && (
-                <p
-                  style={{
-                    fontSize: 11,
-                    color: '#5b5b8f',
-                  }}
-                >
+                <p style={{ fontSize: 11, color: '#5b5b8f' }}>
                   Nothing to show yet.
                 </p>
               )}
             </div>
           </div>
 
-          {/* READINESS */}
-          <div
-            className="ac-panel"
-            style={{ padding: 16, marginTop: 16 }}
-          >
-            <h3
-              style={{
-                fontSize: 13,
-                color: '#fff',
-                marginBottom: 12,
-              }}
-            >
+          <div className="ac-panel" style={{ padding: 16, marginTop: 16 }}>
+            <h3 style={{ fontSize: 13, color: '#fff', marginBottom: 12 }}>
               Readiness
             </h3>
 
-            {missingFields.length === 0 &&
-            otherIssues.length === 0 ? (
-              <p
-                style={{
-                  color: '#22c55e',
-                  fontWeight: 600,
-                  fontSize: 12,
-                }}
-              >
+            {missingFields.length === 0 && otherIssues.length === 0 ? (
+              <p style={{ color: '#22c55e', fontWeight: 600, fontSize: 12 }}>
                 No blocking issues.
               </p>
             ) : (
-              <div
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 8,
-                }}
-              >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {missingFields.map((m, i) => (
                   <div
                     key={`rm-${i}`}
-                    style={{
-                      display: 'flex',
-                      gap: 8,
-                      fontSize: 12,
-                    }}
+                    style={{ display: 'flex', gap: 8, fontSize: 12 }}
                   >
-                    <span
-                      className="ac-tag error"
-                      style={{ height: 'fit-content' }}
-                    >
+                    <span className="ac-tag error" style={{ height: 'fit-content' }}>
                       Fix
                     </span>
-
-                    <span style={{ color: '#e5e7eb' }}>
-                      Add a {m}.
-                    </span>
+                    <span style={{ color: '#e5e7eb' }}>Add a {m}.</span>
                   </div>
                 ))}
 
                 {otherIssues.map((iss, i) => (
                   <div
                     key={`ro-${i}`}
-                    style={{
-                      display: 'flex',
-                      gap: 8,
-                      fontSize: 12,
-                    }}
+                    style={{ display: 'flex', gap: 8, fontSize: 12 }}
                   >
                     <span
                       className={`ac-tag ${iss.level}`}
                       style={{ height: 'fit-content' }}
                     >
-                      {iss.level === 'error'
-                        ? 'Fix'
-                        : 'Check'}
+                      {iss.level === 'error' ? 'Fix' : 'Check'}
                     </span>
-
-                    <span style={{ color: '#e5e7eb' }}>
-                      {iss.msg}
-                    </span>
+                    <span style={{ color: '#e5e7eb' }}>{iss.msg}</span>
                   </div>
                 ))}
               </div>
@@ -3970,25 +3157,18 @@ const AdminContent = () => {
         </aside>
       </div>
 
-      {/* ======================================================
-          ADD RESOURCE POPUP
-      ====================================================== */}
-
+      {/* ADD RESOURCE POPUP */}
       {showResourceDraftPopup && (
         <PromptModal
           open={showResourceDraftPopup}
           icon="📚"
           title="Add resource"
-          onClose={() =>
-            !resourceUploading &&
-            setShowResourceDraftPopup(false)
-          }
+          onClose={() => !resourceUploading && setShowResourceDraftPopup(false)}
           buttons={[
             {
               label: 'Cancel',
               variant: 'ghost',
-              onClick: () =>
-                setShowResourceDraftPopup(false),
+              onClick: () => setShowResourceDraftPopup(false),
               disabled: resourceUploading,
             },
             {
@@ -3998,39 +3178,15 @@ const AdminContent = () => {
             },
           ]}
         >
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 12,
-              textAlign: 'left',
-            }}
-          >
-            <label
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 6,
-              }}
-            >
-              <span
-                style={{
-                  fontSize: 12,
-                  fontWeight: 600,
-                  color: 'rgba(255,255,255,0.7)',
-                }}
-              >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, textAlign: 'left' }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.7)' }}>
                 Resource type
               </span>
-
               <select
                 value={resourceDraft.type}
                 onChange={(e) =>
-                  setResourceDraft({
-                    ...resourceDraft,
-                    type: e.target.value,
-                    url: '',
-                  })
+                  setResourceDraft({ ...resourceDraft, type: e.target.value, url: '' })
                 }
                 style={{
                   padding: '10px 12px',
@@ -4045,30 +3201,14 @@ const AdminContent = () => {
               </select>
             </label>
 
-            <label
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 6,
-              }}
-            >
-              <span
-                style={{
-                  fontSize: 12,
-                  fontWeight: 600,
-                  color: 'rgba(255,255,255,0.7)',
-                }}
-              >
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.7)' }}>
                 Name *
               </span>
-
               <input
                 value={resourceDraft.name}
                 onChange={(e) =>
-                  setResourceDraft({
-                    ...resourceDraft,
-                    name: e.target.value,
-                  })
+                  setResourceDraft({ ...resourceDraft, name: e.target.value })
                 }
                 placeholder="e.g. Intro to Algebra"
                 style={{
@@ -4082,30 +3222,14 @@ const AdminContent = () => {
             </label>
 
             {builderTopics.length > 0 && (
-              <label
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 6,
-                }}
-              >
-                <span
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 600,
-                    color: 'rgba(255,255,255,0.7)',
-                  }}
-                >
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <span style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.7)' }}>
                   Topic (optional)
                 </span>
-
                 <select
                   value={resourceDraft.topicIndex}
                   onChange={(e) =>
-                    setResourceDraft({
-                      ...resourceDraft,
-                      topicIndex: e.target.value,
-                    })
+                    setResourceDraft({ ...resourceDraft, topicIndex: e.target.value })
                   }
                   style={{
                     padding: '10px 12px',
@@ -4115,45 +3239,23 @@ const AdminContent = () => {
                     color: '#fff',
                   }}
                 >
-                  <option value="">
-                    No topic (general resource)
-                  </option>
-
+                  <option value="">No topic (general resource)</option>
                   {builderTopics.map((t, idx) => (
-                    <option key={t.id} value={idx}>
-                      {t.name}
-                    </option>
+                    <option key={t.id} value={idx}>{t.name}</option>
                   ))}
                 </select>
               </label>
             )}
 
             {resourceDraft.type === 'pdf' && (
-              <div
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 6,
-                }}
-              >
-                <span
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 600,
-                    color: 'rgba(255,255,255,0.7)',
-                  }}
-                >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <span style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.7)' }}>
                   PDF file *
                 </span>
 
                 <div
-                  className={`resource-upload-zone ${
-                    resourceDraft.url ? 'has-file' : ''
-                  }`}
-                  onClick={() =>
-                    !resourceUploading &&
-                    resourceFileRef.current?.click()
-                  }
+                  className={`resource-upload-zone ${resourceDraft.url ? 'has-file' : ''}`}
+                  onClick={() => !resourceUploading && resourceFileRef.current?.click()}
                 >
                   <input
                     ref={resourceFileRef}
@@ -4167,42 +3269,22 @@ const AdminContent = () => {
                   {resourceUploading ? (
                     <span>⏳ Uploading…</span>
                   ) : resourceDraft.url ? (
-                    <span>
-                      ✅ {resourceFileName || 'PDF'} uploaded
-                      — click to replace
-                    </span>
+                    <span>✅ {resourceFileName || 'PDF'} uploaded — click to replace</span>
                   ) : (
-                    <span>
-                      📤 Click to upload a PDF (max 50MB)
-                    </span>
+                    <span>📤 Click to upload a PDF (max 50MB)</span>
                   )}
                 </div>
               </div>
             )}
 
             {resourceDraft.type === 'video' && (
-              <label
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 6,
-                }}
-              >
-                <span
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 600,
-                    color: 'rgba(255,255,255,0.7)',
-                  }}
-                >
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <span style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.7)' }}>
                   YouTube URL *
                 </span>
-
                 <input
                   value={resourceDraft.url}
-                  onChange={(e) =>
-                    handleResourceUrlChange(e.target.value)
-                  }
+                  onChange={(e) => handleResourceUrlChange(e.target.value)}
                   placeholder="https://youtube.com/watch?v=…"
                   style={{
                     padding: '10px 12px',

@@ -1,3 +1,4 @@
+
 // src/pages/Subjects.js
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -118,35 +119,65 @@ const buildSearchIndex = (subject, categories, grades) => {
     cat?.name || '',
     grade?.label || '',
     subject.code || '',
-    subject.track || '',
-    subject.institution || '',
-    subject.slug || '',
   ]
     .join(' ')
-    .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+    .toLowerCase();
 };
 
-const matchesSearch = (subject, query, categories, grades) => {
-  if (!query.trim()) return true;
+const getSubjectStats = (subject) => {
+  const stats = subject.stats || {};
 
-  const hay = buildSearchIndex(subject, categories, grades);
+  return {
+    topicsCovered:
+      typeof stats.topicsCovered === 'number'
+        ? stats.topicsCovered
+        : typeof subject.topics_count === 'number'
+          ? subject.topics_count
+          : null,
+    topicsTotal:
+      typeof stats.topicsTotal === 'number' ? stats.topicsTotal : null,
+    lessonCount:
+      typeof stats.lessonCount === 'number'
+        ? stats.lessonCount
+        : typeof subject.lessons_count === 'number'
+          ? subject.lessons_count
+          : null,
+    paperCount:
+      typeof stats.paperCount === 'number'
+        ? stats.paperCount
+        : typeof subject.past_papers_count === 'number'
+          ? subject.past_papers_count
+          : null,
+    mockCount:
+      typeof stats.mockCount === 'number'
+        ? stats.mockCount
+        : typeof subject.mocks_count === 'number'
+          ? subject.mocks_count
+          : null,
+  };
+};
 
-  return query
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean)
-    .every((t) => hay.includes(t));
+const SubjectIcon = ({ subject, className = '' }) => {
+  const icon = subject.icon || subject.emoji || '';
+
+  return (
+    <span
+      className={`subjects-page-icon ${className}`}
+      style={{ '--subject-color': subject.color || '#7c3aed' }}
+      aria-hidden="true"
+    >
+      {icon || monogram(subject.name)}
+    </span>
+  );
 };
 
 const EmptyState = ({ title, hint, action, onAction }) => (
-  <div className="subjects-empty-block" role="status" aria-live="polite">
-    <p className="subjects-empty-title">{title}</p>
-
-    {hint && <p className="subjects-empty-hint">{hint}</p>}
-
+  <div className="subjects-empty-block">
+    <div className="subjects-empty-icon" aria-hidden="true">
+      <span>⌕</span>
+    </div>
+    <h3 className="subjects-empty-title">{title}</h3>
+    <p className="subjects-empty-hint">{hint}</p>
     {action && onAction && (
       <button type="button" className="subjects-retry-btn" onClick={onAction}>
         {action}
@@ -156,773 +187,721 @@ const EmptyState = ({ title, hint, action, onAction }) => (
 );
 
 const Subjects = () => {
-  const { data, loading, error, reload } = useSubjectsPage();
+  const {
+    data,
+    loading,
+    error,
+    access,
+    selectedGrade,
+    setSelectedGrade,
+    selectedCategory,
+    setSelectedCategory,
+    search,
+    setSearch,
+    sortBy,
+    setSortBy,
+    papersSubject,
+    setPapersSubject,
+    papersYear,
+    setPapersYear,
+    papersSession,
+    setPapersSession,
+    jumpBackIn,
+    text,
+    retry,
+  } = useSubjectsPage();
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedGrade, setSelectedGrade] = useState(null);
-  const [selectedCategory, setSelectedCategory] = useState(null);
-  const [sortBy, setSortBy] = useState('popular');
+  const [viewMode, setViewMode] = useState(() => {
+    try {
+      return localStorage.getItem('eduspantech-subjects-view') || 'list';
+    } catch {
+      return 'list';
+    }
+  });
+
+  const [expandedSubjects, setExpandedSubjects] = useState(() => new Set());
   const [otherLevelOpen, setOtherLevelOpen] = useState(false);
+  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
+  const [showAllCategories, setShowAllCategories] = useState(false);
 
-  // Category list expansion: collapsed state displays a maximum of three rows.
-  const [categoriesExpanded, setCategoriesExpanded] = useState(false);
-
-  const [papersSubject, setPapersSubject] = useState('all');
-  const [papersYear, setPapersYear] = useState('all');
-  const [papersSession, setPapersSession] = useState('all');
-
-  const resultsRef = useRef(null);
+  const subjectsRef = useRef(null);
   const papersRef = useRef(null);
-  const headingRef = useRef(null);
-  const searchRef = useRef(null);
 
-  const settings = data?.settings || {};
-  const text = (key) =>
-    settings && typeof settings[key] === 'string' ? settings[key] : '';
-
-  const grades = data?.grades || [];
-  const categories = data?.categories || [];
   const allSubjects = data?.subjects || [];
+  const categories = data?.categories || [];
+  const grades = data?.grades || [];
   const papers = data?.papers || [];
-  const jumpBackIn = data?.jumpBackIn || [];
-  const access = data?.access || {};
-  const loggedIn = !!data?.loggedIn;
 
-  const displayGrades = grades;
+  const effectiveTier = useMemo(() => {
+    const grade = canonicalGrade(selectedGrade);
+    return grade?.tier || access?.tier || '8-9';
+  }, [selectedGrade, access?.tier]);
 
-  const categoryByKey = useMemo(() => {
-    const map = {};
-    categories.forEach((c) => {
-      map[c.key] = c;
-    });
-    return map;
-  }, [categories]);
+  const canSwitchLevel = Boolean(access?.canSwitchLevel || access?.crossLevel);
 
-  const categoryById = useMemo(() => {
-    const map = {};
-    categories.forEach((c) => {
-      if (c.id) map[c.id] = c;
-    });
-    return map;
-  }, [categories]);
-
-  const gradeByKey = useMemo(() => {
-    const map = {};
-    displayGrades.forEach((g) => {
-      map[g.key] = g;
-    });
-    return map;
-  }, [displayGrades]);
-
-  const heroSymbols = useMemo(
-    () =>
-      (categories || [])
-        .filter((c) => c.icon || c.name)
-        .slice(0, 4)
-        .map((c) => ({
-          key: c.key,
-          icon: c.icon || monogram(c.name),
-          color: c.color || '#a78bfa',
-        })),
-    [categories]
+  const selectedLevel = useMemo(
+    () => parseLevel(selectedGrade || effectiveTier),
+    [selectedGrade, effectiveTier]
   );
 
-  const memberTier = data?.memberTier || null;
-  const memberGrade = data?.memberGrade || null;
-  const memberLevel = data?.memberLevel || null;
-
-  const allowedGrades = displayGrades;
-
-  // Logged-in learners only ever see their own grade / tertiary year.
-  // Only guests (choosing a level) or accounts with cross-level access can switch.
-  const canSwitchLevel = !loggedIn || !!access?.crossLevel;
-
-  const activeLevel = useMemo(() => {
-    if (selectedGrade && canSwitchLevel) return parseLevel(selectedGrade);
-    if (!loggedIn) return null;
-    if (memberLevel) return memberLevel;
-
-    if (memberGrade && memberGrade >= 1 && memberGrade <= 12) {
-      return { tertiary: false, year: null, grades: [memberGrade] };
-    }
-
-    return memberTier ? parseLevel(TIER_TO_KEY[memberTier]) : null;
-  }, [selectedGrade, canSwitchLevel, loggedIn, memberLevel, memberGrade, memberTier]);
-
-  const effectiveTier = tierOfLevel(activeLevel);
-
-  const viewingLabel = useMemo(() => {
-    if (!loggedIn) return null;
-
-    if (selectedGrade) {
-      const g = gradeByKey[selectedGrade];
-      if (g?.label) return g.label;
-
-      const meta = canonicalGrade(selectedGrade);
-      if (meta?.label) return meta.label;
-
-      const lbl = levelLabel(selectedGrade);
-      if (lbl) return lbl;
-    }
-
-    if (memberGrade && memberGrade >= 1 && memberGrade <= 12) {
-      return `Grade ${memberGrade}`;
-    }
-
-    if (memberLevel?.tertiary) {
-      return memberLevel.year
-        ? `Tertiary – Year ${memberLevel.year}`
-        : 'Tertiary';
-    }
-
-    if (memberTier) {
-      const g = grades.find(
-        (x) => !x.is_all && (x.tier || canonicalGrade(x.key)?.tier) === memberTier
+  const visibleSubjects = useMemo(() => {
+    return allSubjects.filter((subject) => {
+      const subjectLevel = parseLevel(
+        subject.grade_label ||
+          subject.grade_name ||
+          subject.grade ||
+          subject.level ||
+          ''
       );
 
-      if (g?.label) return g.label;
+      if (!levelsOverlap(subjectLevel, selectedLevel)) return false;
 
-      const meta = canonicalGrade(TIER_TO_KEY[memberTier]);
-      if (meta?.label) return meta.label;
-    }
+      if (selectedCategory) {
+        const matchesCategory =
+          subject.category_key === selectedCategory ||
+          String(subject.category_id) === String(selectedCategory);
 
-    return null;
-  }, [loggedIn, selectedGrade, gradeByKey, memberGrade, memberLevel, memberTier, grades]);
-
-  const viewingPrefix = text('viewing_prefix') || "You're viewing";
-
-  const subjectCategoryKey = (s) => {
-    if (s.category_key) return s.category_key;
-
-    if (s.category_id && categoryById[s.category_id]) {
-      return categoryById[s.category_id].key;
-    }
-
-    return null;
-  };
-
-  const baseFiltered = useMemo(() => {
-    return allSubjects.filter((s) => {
-      if (activeLevel && !levelsOverlap(parseLevel(s.grade_key), activeLevel)) {
-        return false;
-      }
-
-      if (selectedCategory && subjectCategoryKey(s) !== selectedCategory) {
-        return false;
-      }
-
-      if (!matchesSearch(s, searchQuery, categories, displayGrades)) {
-        return false;
+        if (!matchesCategory) return false;
       }
 
       return true;
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    allSubjects,
-    selectedCategory,
-    searchQuery,
-    activeLevel,
-    categoryById,
-    categories,
-    displayGrades,
-  ]);
+  }, [allSubjects, selectedLevel, selectedCategory]);
 
-  const countsBeforeCategory = useMemo(() => {
-    return allSubjects.filter((s) => {
-      if (activeLevel && !levelsOverlap(parseLevel(s.grade_key), activeLevel)) {
-        return false;
-      }
+  const subjectSearchIndex = useMemo(() => {
+    return new Map(
+      visibleSubjects.map((subject) => [
+        subject.id,
+        buildSearchIndex(subject, categories, grades),
+      ])
+    );
+  }, [visibleSubjects, categories, grades]);
 
-      if (!matchesSearch(s, searchQuery, categories, displayGrades)) {
-        return false;
-      }
+  const filteredSubjects = useMemo(() => {
+    const query = search.trim().toLowerCase();
 
-      return true;
+    let result = visibleSubjects.filter((subject) => {
+      if (!query) return true;
+      return (subjectSearchIndex.get(subject.id) || '').includes(query);
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allSubjects, searchQuery, activeLevel, categories, displayGrades]);
-
-  const categoryCounts = useMemo(() => {
-    const counts = {};
-
-    countsBeforeCategory.forEach((s) => {
-      const key = subjectCategoryKey(s);
-      if (key) counts[key] = (counts[key] || 0) + 1;
-    });
-
-    return counts;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [countsBeforeCategory, categoryById]);
-
-  const visibleSubjects = useMemo(() => {
-    const list = [...baseFiltered];
 
     if (sortBy === 'name') {
-      list.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-    } else if (sortBy === 'newest') {
-      list.sort(
-        (a, b) =>
-          new Date(b.created_at || 0) - new Date(a.created_at || 0)
+      result = [...result].sort((a, b) =>
+        String(a.name || '').localeCompare(String(b.name || ''))
       );
+    } else if (sortBy === 'newest') {
+      result = [...result].sort((a, b) => {
+        const aDate = new Date(a.created_at || 0).getTime();
+        const bDate = new Date(b.created_at || 0).getTime();
+        return bDate - aDate;
+      });
+    } else {
+      result = [...result].sort((a, b) => {
+        const aPopularity = Number(a.popularity || a.views || 0);
+        const bPopularity = Number(b.popularity || b.views || 0);
+        return bPopularity - aPopularity;
+      });
     }
 
-    return list;
-  }, [baseFiltered, sortBy]);
+    return result;
+  }, [visibleSubjects, search, sortBy, subjectSearchIndex]);
 
-  const papersInView = useMemo(() => {
-    const subjectIds = new Set(visibleSubjects.map((s) => s.id));
-    return papers.filter((p) => subjectIds.has(p.subject_id));
-  }, [papers, visibleSubjects]);
+  const visibleCategories = useMemo(() => {
+    const counts = new Map();
 
-  const papersYears = useMemo(() => {
-    const set = new Set(papersInView.map((p) => p.year).filter(Boolean));
-    return Array.from(set).sort((a, b) => b - a);
-  }, [papersInView]);
+    visibleSubjects.forEach((subject) => {
+      const key = subject.category_key || String(subject.category_id || '');
+      counts.set(key, (counts.get(key) || 0) + 1);
+    });
 
-  const papersSessions = useMemo(() => {
-    const set = new Set(papersInView.map((p) => p.session).filter(Boolean));
-    return Array.from(set);
-  }, [papersInView]);
+    return categories
+      .map((category) => ({
+        ...category,
+        count: counts.get(category.key || String(category.id)) || 0,
+      }))
+      .filter((category) => category.count > 0);
+  }, [categories, visibleSubjects]);
+
+  const categoryList = showAllCategories
+    ? visibleCategories
+    : visibleCategories.slice(0, 5);
 
   const filteredPapers = useMemo(() => {
-    return papersInView.filter((p) => {
-      if (papersSubject !== 'all' && p.subject_id !== papersSubject) return false;
-      if (papersYear !== 'all' && String(p.year) !== String(papersYear)) {
-        return false;
-      }
-      if (papersSession !== 'all' && p.session !== papersSession) return false;
-      return true;
+    return papers.filter((paper) => {
+      const subjectMatches =
+        papersSubject === 'all' ||
+        String(paper.subject_id) === String(papersSubject);
+
+      const yearMatches =
+        papersYear === 'all' || String(paper.year) === String(papersYear);
+
+      const sessionMatches =
+        papersSession === 'all' || paper.session === papersSession;
+
+      return subjectMatches && yearMatches && sessionMatches;
     });
-  }, [papersInView, papersSubject, papersYear, papersSession]);
+  }, [papers, papersSubject, papersYear, papersSession]);
+
+  const papersYears = useMemo(
+    () =>
+      [...new Set(papers.map((paper) => paper.year).filter(Boolean))].sort(
+        (a, b) => Number(b) - Number(a)
+      ),
+    [papers]
+  );
+
+  const papersSessions = useMemo(
+    () =>
+      [...new Set(papers.map((paper) => paper.session).filter(Boolean))].sort(),
+    [papers]
+  );
 
   const papersBySubject = useMemo(() => {
-    const map = {};
-
-    filteredPapers.forEach((p) => {
-      (map[p.subject_id] = map[p.subject_id] || []).push(p);
-    });
-
-    Object.values(map).forEach((arr) =>
-      arr.sort((a, b) => (b.year || 0) - (a.year || 0))
-    );
-
-    return map;
+    return filteredPapers.reduce((groups, paper) => {
+      const key = String(paper.subject_id);
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(paper);
+      return groups;
+    }, {});
   }, [filteredPapers]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem('eduspantech-subjects-view', viewMode);
+    } catch {
+      // Storage may be disabled. The selected view still works for this visit.
+    }
+  }, [viewMode]);
+
+  useEffect(() => {
+    setExpandedSubjects(new Set());
+  }, [selectedGrade, selectedCategory, search]);
+
+  const toggleExpanded = (subjectId) => {
+    setExpandedSubjects((current) => {
+      const next = new Set(current);
+
+      if (next.has(subjectId)) {
+        next.delete(subjectId);
+      } else {
+        next.add(subjectId);
+      }
+
+      return next;
+    });
+  };
+
+  const expandAll = () => {
+    setExpandedSubjects(new Set(filteredSubjects.map((subject) => subject.id)));
+  };
+
+  const collapseAll = () => setExpandedSubjects(new Set());
+
   const clearFilters = () => {
-    setSelectedGrade(null);
-    setSearchQuery('');
+    setSearch('');
     setSelectedCategory(null);
-    setPapersSubject('all');
-    setPapersYear('all');
-    setPapersSession('all');
-    setCategoriesExpanded(false);
+    setSortBy('popular');
   };
 
   const jumpToPapers = () => {
-    if (papersRef.current) {
-      papersRef.current.scrollIntoView({
-        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-        block: 'start',
-      });
-    }
+    papersRef.current?.scrollIntoView({
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+      block: 'start',
+    });
   };
 
-  const focusSearch = () => searchRef.current?.focus();
-
-  const plural = (n) => {
-    const singular = text('subject_singular') || 'subject';
-    const pluralWord = text('subject_plural') || 'subjects';
-    return `${n} ${n === 1 ? singular : pluralWord}`;
+  const jumpToSubjects = () => {
+    subjectsRef.current?.scrollIntoView({
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+      block: 'start',
+    });
   };
 
-  // Collapse the category list when the active grade or search changes.
-  useEffect(() => {
-    setCategoriesExpanded(false);
-  }, [searchQuery, selectedGrade]);
+  const getCategoryName = (subject) => {
+    const category = categories.find(
+      (item) =>
+        item.key === subject.category_key ||
+        String(item.id) === String(subject.category_id)
+    );
+
+    return category?.name || '';
+  };
+
+  const getGradeName = (subject) => {
+    return (
+      subject.grade_label ||
+      subject.grade_name ||
+      subject.grade ||
+      subject.level ||
+      ''
+    );
+  };
+
+  const getPaperRange = (subject) => {
+    const subjectPapers = papers.filter(
+      (paper) => String(paper.subject_id) === String(subject.id)
+    );
+
+    if (subjectPapers.length === 0) return null;
+
+    const years = subjectPapers
+      .map((paper) => Number(paper.year))
+      .filter(Boolean);
+
+    if (years.length === 0) return null;
+
+    return formatYearRange(Math.min(...years), Math.max(...years));
+  };
+
+  const getSubjectDescription = (subject) =>
+    subject.description || subject.long_description || '';
+
+  const getSubjectStatsForCard = (subject) => getSubjectStats(subject);
+
+  const getSubjectContentAvailable = (subject) => {
+    const stats = getSubjectStatsForCard(subject);
+
+    return (
+      (stats.lessonCount || 0) > 0 ||
+      (stats.topicsCovered || 0) > 0 ||
+      (stats.paperCount || 0) > 0 ||
+      (stats.mockCount || 0) > 0
+    );
+  };
+
+  const renderSubjectStats = (subject, compact = false) => {
+    const stats = getSubjectStatsForCard(subject);
+    const paperRange = getPaperRange(subject);
+
+    return (
+      <dl
+        className={`subjects-page-stats ${
+          compact ? 'subjects-page-stats-compact' : ''
+        }`}
+      >
+        {typeof stats.topicsCovered === 'number' && (
+          <div>
+            <dt>{text('stat_topics') || 'Topics'}</dt>
+            <dd>
+              {stats.topicsCovered}
+              {stats.topicsTotal ? ` of ${stats.topicsTotal}` : ''}
+            </dd>
+          </div>
+        )}
+
+        {typeof stats.lessonCount === 'number' && (
+          <div>
+            <dt>{text('stat_lessons') || 'Lessons'}</dt>
+            <dd>{stats.lessonCount}</dd>
+          </div>
+        )}
+
+        {typeof stats.paperCount === 'number' && (
+          <div>
+            <dt>{text('stat_past_papers') || 'Past papers'}</dt>
+            <dd>
+              {stats.paperCount}
+              {paperRange && (
+                <span className="subjects-page-range"> ({paperRange})</span>
+              )}
+            </dd>
+          </div>
+        )}
+
+        {typeof stats.mockCount === 'number' && (
+          <div>
+            <dt>{text('stat_mocks') || 'Mocks'}</dt>
+            <dd>{stats.mockCount}</dd>
+          </div>
+        )}
+      </dl>
+    );
+  };
+
+  const renderExpandedSubject = (subject) => {
+    const description = getSubjectDescription(subject);
+    const stats = getSubjectStatsForCard(subject);
+    const hasContent = getSubjectContentAvailable(subject);
+
+    return (
+      <div className="subjects-expanded-content">
+        {description && <p className="subjects-expanded-description">{description}</p>}
+
+        {hasContent ? (
+          renderSubjectStats(subject)
+        ) : (
+          <p className="subjects-page-coming-soon">
+            {text('coming_soon_label') || 'Content coming soon'}
+          </p>
+        )}
+
+        <div className="subjects-page-card-footer">
+          <Link
+            to={`/subjects/${subject.slug}`}
+            className="subjects-view-link"
+          >
+            {text('view_subject_label') || 'View Subject'} →
+          </Link>
+
+          <Link
+            to={`/subjects/${subject.slug}/papers`}
+            className="subjects-page-arrow-btn"
+            aria-label={text('view_papers_label') || 'View past papers'}
+          >
+            →
+          </Link>
+        </div>
+      </div>
+    );
+  };
+
+  const renderSubjectRow = (subject) => {
+    const isExpanded = expandedSubjects.has(subject.id);
+    const stats = getSubjectStatsForCard(subject);
+    const grade = getGradeName(subject);
+    const description = getSubjectDescription(subject);
+
+    return (
+      <article
+        key={subject.id}
+        className={`subjects-list-item ${
+          isExpanded ? 'is-expanded' : ''
+        }`}
+      >
+        <button
+          type="button"
+          className="subjects-list-trigger"
+          aria-expanded={isExpanded}
+          aria-controls={`subject-details-${subject.id}`}
+          onClick={() => toggleExpanded(subject.id)}
+        >
+          <SubjectIcon subject={subject} />
+
+          <span className="subjects-list-main">
+            <span className="subjects-list-title-line">
+              <strong>{subject.name}</strong>
+              {grade && <span className="subjects-grade-badge">{grade}</span>}
+            </span>
+
+            {description && (
+              <span className="subjects-list-description">{description}</span>
+            )}
+          </span>
+
+          <span className="subjects-list-meta">
+            {typeof stats.lessonCount === 'number' && (
+              <span>
+                <span className="subjects-list-meta-value">
+                  {stats.lessonCount}
+                </span>
+                <span className="subjects-list-meta-label">
+                  {stats.lessonCount === 1 ? 'lesson' : 'lessons'}
+                </span>
+              </span>
+            )}
+
+            {typeof stats.topicsCovered === 'number' && (
+              <span>
+                <span className="subjects-list-meta-value">
+                  {stats.topicsCovered}
+                </span>
+                <span className="subjects-list-meta-label">
+                  {stats.topicsCovered === 1 ? 'topic' : 'topics'}
+                </span>
+              </span>
+            )}
+          </span>
+
+          <span className="subjects-list-chevron" aria-hidden="true">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </span>
+        </button>
+
+        {isExpanded && (
+          <div
+            id={`subject-details-${subject.id}`}
+            className="subjects-list-expanded"
+          >
+            {renderExpandedSubject(subject)}
+          </div>
+        )}
+      </article>
+    );
+  };
+
+  const renderSubjectGridCard = (subject) => {
+    const stats = getSubjectStatsForCard(subject);
+    const description = getSubjectDescription(subject);
+    const grade = getGradeName(subject);
+    const hasContent = getSubjectContentAvailable(subject);
+
+    return (
+      <article key={subject.id} className="subjects-page-card">
+        <div className="subjects-page-card-top">
+          <SubjectIcon subject={subject} />
+          {grade && <span className="subjects-grade-badge">{grade}</span>}
+        </div>
+
+        <h3>{subject.name}</h3>
+
+        {description && <p>{description}</p>}
+
+        {hasContent ? (
+          renderSubjectStats(subject)
+        ) : (
+          <p className="subjects-page-coming-soon">
+            {text('coming_soon_label') || 'Content coming soon'}
+          </p>
+        )}
+
+        <div className="subjects-page-card-footer">
+          <Link
+            to={`/subjects/${subject.slug}`}
+            className="subjects-view-link"
+          >
+            {text('view_subject_label') || 'View Subject'} →
+          </Link>
+
+          <Link
+            to={`/subjects/${subject.slug}/papers`}
+            className="subjects-page-arrow-btn"
+            aria-label={text('view_papers_label') || 'View past papers'}
+          >
+            →
+          </Link>
+        </div>
+      </article>
+    );
+  };
 
   if (loading) {
     return (
-      <div className="subjects-page" aria-busy="true">
+      <div className="subjects-page">
         <div className="subjects-skeleton subjects-skeleton-hero" />
-
-        <div className="subjects-page-grid">
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="subjects-skeleton subjects-skeleton-card" />
-          ))}
-        </div>
+        <div className="subjects-skeleton subjects-skeleton-filter" />
+        <div className="subjects-skeleton subjects-skeleton-card" />
+        <div className="subjects-skeleton subjects-skeleton-card" />
       </div>
     );
   }
 
-  if (error || !data) {
+  if (error) {
     return (
       <div className="subjects-page">
-        <div className="subjects-page-error" role="alert">
-          <p>
-            {text('error_message') ||
-              (error && error.message) ||
-              'Something went wrong.'}
-          </p>
-
-          <button type="button" className="subjects-retry-btn" onClick={reload}>
-            {text('retry_label') || 'Retry'}
+        <div className="subjects-page-error">
+          <h2>{text('subjects_error_title') || 'Unable to load subjects'}</h2>
+          <p>{error}</p>
+          <button
+            type="button"
+            className="subjects-retry-btn"
+            onClick={retry}
+          >
+            {text('retry_label') || 'Try again'}
           </button>
         </div>
       </div>
     );
   }
 
-  const activeFilterCount =
-    (selectedGrade ? 1 : 0) +
-    (selectedCategory ? 1 : 0) +
-    (searchQuery.trim() ? 1 : 0);
-
-  const hasAnySubjects = allSubjects.length > 0;
-
-  const visibleCategories = categories.filter(
-    (cat) => (categoryCounts[cat.key] || 0) > 0
-  );
-
-  const gradeSectionTitle = loggedIn
-    ? viewingLabel
-      ? `Grade: ${viewingLabel}`
-      : 'Grade'
-    : 'Choose your level';
-
   return (
     <div className="subjects-page">
       <section className="subjects-hero">
         <div className="subjects-hero-content">
-          {text('hero_eyebrow') && (
-            <span className="subjects-hero-eyebrow">
-              {text('hero_eyebrow')}
-            </span>
-          )}
-
-          {viewingLabel && (
-            <p className="subjects-viewing-line" role="status" aria-live="polite">
-              {viewingPrefix} <strong>{viewingLabel}</strong>
-            </p>
-          )}
+          <span className="subjects-hero-eyebrow">
+            {text('subjects_eyebrow') || 'Explore & Learn'}
+          </span>
 
           <h1 className="subjects-hero-title">
-            {text('hero_title') || 'Explore our subjects'}
-
-            {text('hero_title_accent') && (
-              <>
-                <br />
-                <span className="subjects-hero-title-accent">
-                  {text('hero_title_accent')}
-                </span>
-              </>
-            )}
+            {text('subjects_title') || 'Subjects'}
           </h1>
 
-          {text('hero_subtext') && (
-            <p className="subjects-hero-subtext">{text('hero_subtext')}</p>
-          )}
-
-          {!loggedIn && (
-            <p className="subjects-hero-guest-hint">
-              Browse all grades below — pick your level to see subjects, or{' '}
-              <Link to="/login" className="subjects-hero-link">
-                log in
-              </Link>{' '}
-              for a personalised view.
-            </p>
-          )}
-        </div>
-
-        <div className="subjects-hero-illustration" aria-hidden="true">
-          {heroSymbols.map((sym, idx) => (
-            <span
-              key={sym.key}
-              className={`hero-symbol hero-symbol-${idx + 1}`}
-              style={{ color: sym.color }}
-            >
-              {sym.icon}
-            </span>
-          ))}
-
-          <div className="hero-books">
-            <div className="hero-book hero-book-1" />
-            <div className="hero-book hero-book-2" />
-            <div className="hero-book hero-book-3" />
-          </div>
+          <p className="subjects-hero-subtext">
+            {text('subjects_subtitle') ||
+              'Discover our wide range of subjects and start your learning journey today.'}
+          </p>
         </div>
       </section>
 
-      <section
-        className="subjects-filter-section"
-        aria-labelledby="subjects-section-title"
-      >
-        <div className="subjects-section-head">
-          <div>
-            <h2 id="subjects-section-title" className="subjects-section-title">
-              {text('subjects_title') || 'Subjects'}
-            </h2>
-
-            <p className="subjects-section-subtitle">
-              {hasAnySubjects
-                ? `${plural(allSubjects.length)} available — search, filter, or pick a category below.`
-                : 'Your subjects will appear here soon.'}
-            </p>
+      <section className="subjects-filter-section">
+        {selectedGrade && (
+          <div className="subjects-viewing-line">
+            Viewing subjects for{' '}
+            <strong>{canonicalGrade(selectedGrade)?.label || selectedGrade}</strong>
           </div>
+        )}
 
-          <div className="subjects-section-head-actions">
-            {activeFilterCount > 0 && (
+        <div className="subjects-toolbar">
+          <label className="subjects-search">
+            <span className="subjects-search-icon" aria-hidden="true">
+              ⌕
+            </span>
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={text('search_subjects_placeholder') || 'Search for a subject...'}
+              aria-label={text('search_subjects_placeholder') || 'Search for a subject'}
+            />
+            {search && (
               <button
                 type="button"
-                className="subjects-clear-filters-btn"
-                onClick={clearFilters}
+                className="subjects-search-clear"
+                onClick={() => setSearch('')}
+                aria-label="Clear search"
               >
-                Clear {activeFilterCount} filter
-                {activeFilterCount > 1 ? 's' : ''}
+                ×
               </button>
             )}
+          </label>
 
+          <label className="subjects-sort-inline">
+            <span>{text('sort_by_label') || 'Sort by'}</span>
+            <select value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
+              <option value="popular">{text('sort_popular') || 'Popular'}</option>
+              <option value="name">{text('sort_name') || 'Name'}</option>
+              <option value="newest">{text('sort_newest') || 'Newest'}</option>
+            </select>
+          </label>
+
+          <div className="subjects-view-toggle" role="group" aria-label="Subject display">
             <button
               type="button"
-              className="subjects-jump-papers"
-              onClick={jumpToPapers}
+              className={viewMode === 'list' ? 'active' : ''}
+              onClick={() => setViewMode('list')}
+              aria-pressed={viewMode === 'list'}
             >
-              Past papers ↓
+              <span aria-hidden="true">☷</span>
+              {text('view_list') || 'List'}
+            </button>
+            <button
+              type="button"
+              className={viewMode === 'grid' ? 'active' : ''}
+              onClick={() => setViewMode('grid')}
+              aria-pressed={viewMode === 'grid'}
+            >
+              <span aria-hidden="true">▦</span>
+              {text('view_grid') || 'Grid'}
             </button>
           </div>
         </div>
 
-        <div className="subjects-filter-search-row">
-          <label className="subjects-search subjects-search-lg">
-            <svg
-              className="subjects-search-icon"
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              aria-hidden="true"
-            >
-              <circle cx="11" cy="11" r="7" />
-              <path d="M20 20l-3.5-3.5" />
-            </svg>
+        <div className="subjects-category-row">
+          <span className="subjects-section-title">
+            {text('category_label') || 'CATEGORY'}
+          </span>
 
-            <input
-              ref={searchRef}
-              type="search"
-              placeholder={
-                text('search_placeholder') ||
-                'Search subjects, topics, grades…'
+          <button
+            type="button"
+            className={`filter-pill ${!selectedCategory ? 'active' : ''}`}
+            onClick={() => setSelectedCategory(null)}
+          >
+            {text('filter_all') || 'All'}
+            <span className="filter-pill-count">{visibleSubjects.length}</span>
+          </button>
+
+          {categoryList.map((category) => (
+            <button
+              key={category.id || category.key}
+              type="button"
+              className={`filter-pill filter-pill-cat ${
+                selectedCategory === (category.key || String(category.id))
+                  ? 'active'
+                  : ''
+              }`}
+              onClick={() =>
+                setSelectedCategory(category.key || String(category.id))
               }
-              aria-label={text('search_placeholder') || 'Search subjects'}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-
-            {searchQuery && (
-              <button
-                type="button"
-                className="subjects-search-clear"
-                aria-label="Clear search"
-                onClick={() => {
-                  setSearchQuery('');
-                  focusSearch();
-                }}
-              >
-                ✕
-              </button>
-            )}
-          </label>
-
-          <label className="subjects-sort subjects-sort-inline">
-            <span className="subjects-sort-label">
-              {text('sort_label') || 'Sort'}
-            </span>
-
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
             >
-              {SORT_MODES.map((mode) => (
-                <option key={mode} value={mode}>
-                  {settings[`sort_${mode}`] || mode}
-                </option>
-              ))}
-            </select>
-          </label>
+              {category.icon && <span>{category.icon}</span>}
+              {category.name}
+              <span className="filter-pill-count">{category.count}</span>
+            </button>
+          ))}
+
+          {visibleCategories.length > 5 && (
+            <button
+              type="button"
+              className="subjects-category-toggle"
+              onClick={() => setShowAllCategories((value) => !value)}
+            >
+              {showAllCategories ? 'Show less' : 'More categories'}
+            </button>
+          )}
         </div>
 
-        {canSwitchLevel && (
-          <div
-            className="subjects-filter-group"
-            role="group"
-            aria-label="Filter by grade"
-          >
-            <span className="subjects-filter-label">{gradeSectionTitle}</span>
-
-            <div className="subjects-filter-pills">
-              {allowedGrades.map((g) => {
-                const active = g.is_all
-                  ? selectedGrade === null
-                  : selectedGrade === g.key;
-
-                return (
-                  <button
-                    key={g.key}
-                    type="button"
-                    className={`filter-pill ${active ? 'active' : ''}`}
-                    aria-pressed={active}
-                    onClick={() => setSelectedGrade(g.is_all ? null : g.key)}
-                  >
-                    {g.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {visibleCategories.length > 0 && (
-          <div
-            className="subjects-filter-group subjects-category-filter-group"
-            role="group"
-            aria-label="Filter by category"
-          >
-            <span className="subjects-filter-label">Category</span>
-
-            <div className="subjects-category-filter-content">
-              <div
-                className={`subjects-filter-pills subjects-category-pills ${
-                  categoriesExpanded ? 'is-expanded' : ''
-                }`}
-              >
-                <button
-                  type="button"
-                  className={`filter-pill filter-pill-cat ${
-                    selectedCategory === null ? 'active' : ''
-                  }`}
-                  aria-pressed={selectedCategory === null}
-                  onClick={() => setSelectedCategory(null)}
-                >
-                  All
-                  <span className="filter-pill-count">
-                    {countsBeforeCategory.length}
-                  </span>
-                </button>
-
-                {visibleCategories.map((cat) => {
-                  const active = selectedCategory === cat.key;
-                  const count = categoryCounts[cat.key] || 0;
-
-                  return (
-                    <button
-                      key={cat.key}
-                      type="button"
-                      className={`filter-pill filter-pill-cat ${
-                        active ? 'active' : ''
-                      }`}
-                      style={{
-                        '--cat-color': cat.color || '#7c3aed',
-                      }}
-                      aria-pressed={active}
-                      onClick={() =>
-                        setSelectedCategory(active ? null : cat.key)
-                      }
-                    >
-                      <span aria-hidden="true">
-                        {cat.icon || monogram(cat.name)}
-                      </span>
-
-                      <span className="filter-pill-category-name">
-                        {cat.name}
-                      </span>
-
-                      <span className="filter-pill-count">{count}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {visibleCategories.length > 6 && (
-                <button
-                  type="button"
-                  className="subjects-category-toggle"
-                  aria-expanded={categoriesExpanded}
-                  onClick={() =>
-                    setCategoriesExpanded((expanded) => !expanded)
-                  }
-                >
-                  {categoriesExpanded ? (
-                    <>
-                      View Less <span aria-hidden="true">↑</span>
-                    </>
-                  ) : (
-                    <>
-                      View All <span aria-hidden="true">↓</span>
-                    </>
-                  )}
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-
-        {hasAnySubjects && (
-          <p className="subjects-results-summary" role="status" aria-live="polite">
-            {visibleSubjects.length === 0
-              ? 'No subjects match your filters.'
-              : `Showing ${plural(visibleSubjects.length)}${
-                  searchQuery ? ` for “${searchQuery}”` : ''
-                }.`}
+        <div className="subjects-filter-footer">
+          <p>
+            {text('showing_subjects') || 'Showing'}{' '}
+            <strong>{filteredSubjects.length}</strong>{' '}
+            {text('subjects_label') || 'subjects'}
           </p>
-        )}
+
+          {(search || selectedCategory) && (
+            <button
+              type="button"
+              className="subjects-clear-filters-btn"
+              onClick={clearFilters}
+            >
+              {text('clear_filters_label') || 'Clear filters'}
+            </button>
+          )}
+        </div>
       </section>
 
       <section
-        ref={resultsRef}
+        ref={subjectsRef}
         className="subjects-results"
-        aria-labelledby="subjects-results-title"
+        aria-label="Subjects"
       >
-        {!hasAnySubjects ? (
+        <div className="subjects-section-header">
+          <div>
+            <h2>{text('browse_subjects_title') || 'Browse Subjects'}</h2>
+            <p>
+              {text('browse_subjects_subtitle') ||
+                'Choose a subject to explore its lessons, topics and resources.'}
+            </p>
+          </div>
+
+          {viewMode === 'list' && filteredSubjects.length > 1 && (
+            <div className="subjects-expand-controls">
+              <button type="button" onClick={expandAll}>
+                Expand all
+              </button>
+              <button type="button" onClick={collapseAll}>
+                Collapse all
+              </button>
+            </div>
+          )}
+        </div>
+
+        {filteredSubjects.length === 0 ? (
           <EmptyState
-            title="No subjects yet."
-            hint="We're still setting things up. Check back soon."
-          />
-        ) : visibleSubjects.length === 0 ? (
-          <EmptyState
-            title={text('empty_message') || 'Nothing here yet.'}
-            hint="Try a different search, or clear your filters."
+            title={text('no_subjects_title') || 'No subjects found'}
+            hint={
+              text('no_subjects_hint') ||
+              'Try changing your search or selecting another category.'
+            }
             action={text('clear_filters_label') || 'Clear filters'}
             onAction={clearFilters}
           />
+        ) : viewMode === 'list' ? (
+          <div className="subjects-list">
+            {filteredSubjects.map(renderSubjectRow)}
+          </div>
         ) : (
-          <div
-            className="subjects-page-grid"
-            key={`${selectedCategory}-${selectedGrade}-${sortBy}-${searchQuery}`}
-          >
-            {visibleSubjects.map((subject, i) => {
-              const cat =
-                categoryByKey[subjectCategoryKey(subject)] ||
-                (subject.category_id
-                  ? categoryById[subject.category_id]
-                  : null);
-
-              const color = subject.color || cat?.color || '#7c3aed';
-              const icon = subject.icon || cat?.icon || '';
-              const grade = gradeByKey[subject.grade_key];
-
-              const gradeLabel =
-                grade?.label ||
-                subject.grade_label ||
-                canonicalGrade(subject.grade_key)?.label ||
-                levelLabel(subject.grade_key);
-
-              const stats = subject.stats || {};
-              const paperRange = formatYearRange(
-                stats.paperYearMin,
-                stats.paperYearMax
-              );
-
-              const empty =
-                !stats.lessonCount && !stats.paperCount && !stats.mockCount;
-
-              return (
-                <div
-                  key={subject.id}
-                  className="subjects-page-card"
-                  style={{
-                    '--i': Math.min(i, 12),
-                    '--subject-color': color,
-                  }}
-                >
-                  <div className="subjects-page-card-top">
-                    <span className="subjects-page-icon" aria-hidden="true">
-                      {icon || monogram(subject.name)}
-                    </span>
-
-                    {gradeLabel && (
-                      <span className="subjects-grade-badge">
-                        {gradeLabel}
-                      </span>
-                    )}
-                  </div>
-
-                  <h3>{subject.name}</h3>
-
-                  {subject.description && <p>{subject.description}</p>}
-
-                  {!empty ? (
-                    <dl className="subjects-page-stats">
-                      {typeof stats.topicsCovered === 'number' && (
-                        <div>
-                          <dt>{text('stat_topics') || 'Topics'}</dt>
-                          <dd>
-                            {stats.topicsCovered}
-                            {stats.topicsTotal
-                              ? ` of ${stats.topicsTotal}`
-                              : ''}
-                          </dd>
-                        </div>
-                      )}
-
-                      {typeof stats.lessonCount === 'number' && (
-                        <div>
-                          <dt>{text('stat_lessons') || 'Lessons'}</dt>
-                          <dd>{stats.lessonCount}</dd>
-                        </div>
-                      )}
-
-                      {typeof stats.paperCount === 'number' && (
-                        <div>
-                          <dt>{text('stat_past_papers') || 'Past papers'}</dt>
-                          <dd>
-                            {stats.paperCount}
-                            {paperRange && (
-                              <span className="subjects-page-range">
-                                {' '}({paperRange})
-                              </span>
-                            )}
-                          </dd>
-                        </div>
-                      )}
-
-                      {typeof stats.mockCount === 'number' && (
-                        <div>
-                          <dt>{text('stat_mocks') || 'Mocks'}</dt>
-                          <dd>{stats.mockCount}</dd>
-                        </div>
-                      )}
-                    </dl>
-                  ) : (
-                    <p className="subjects-page-coming-soon">
-                      {text('coming_soon_label') || 'Content coming soon'}
-                    </p>
-                  )}
-
-                  <div className="subjects-page-card-footer">
-                    <Link
-                      to={`/subjects/${subject.slug}`}
-                      className="subjects-view-link"
-                    >
-                      {text('view_subject_label') || 'View Subject'} →
-                    </Link>
-
-                    <Link
-                      to={`/subjects/${subject.slug}/papers`}
-                      className="subjects-page-arrow-btn"
-                      aria-label={
-                        text('view_papers_label') || 'View past papers'
-                      }
-                    >
-                      →
-                    </Link>
-                  </div>
-                </div>
-              );
-            })}
+          <div className="subjects-grid">
+            {filteredSubjects.map(renderSubjectGridCard)}
           </div>
         )}
       </section>

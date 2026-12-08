@@ -1,0 +1,199 @@
+/* src/pages/TutorCreateClassroom.css */
+.tcc-page {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px;
+  min-height: 100vh;
+  background: #0a0e1a;
+  color: #ffffff;
+}
+
+.tcc-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.tcc-header h1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.tcc-back {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #94a3b8;
+  font-size: 14px;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.tcc-back:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.tcc-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  background: #141b2d;
+  padding: 28px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.tcc-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tcc-form label > span {
+  font-size: 13px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.tcc-form input,
+.tcc-form select,
+.tcc-form textarea {
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: inherit;
+  background: rgba(255, 255, 255, 0.03);
+  color: #ffffff;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.tcc-form input:focus,
+.tcc-form select:focus,
+.tcc-form textarea:focus {
+  border-color: #7c3aed;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.tcc-form input::placeholder,
+.tcc-form textarea::placeholder {
+  color: #64748b;
+}
+
+.tcc-form select option {
+  background: #141b2d;
+  color: #ffffff;
+}
+
+.tcc-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 12px;
+}
+
+.tcc-row.two-col {
+  grid-template-columns: 1fr 1fr;
+}
+
+.tcc-error {
+  background: rgba(239, 68, 68, 0.15);
+  color: #fca5a5;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+.tcc-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.tcc-btn {
+  padding: 10px 20px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: #ffffff;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s;
+}
+
+.tcc-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.tcc-btn.primary {
+  background: linear-gradient(135deg, #4f46e5, #7c3aed);
+  border: none;
+  color: #ffffff;
+}
+
+.tcc-btn.primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(124, 58, 237, 0.3);
+}
+
+.tcc-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.tcc-success {
+  text-align: center;
+  padding: 60px 24px;
+  background: #141b2d;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.tcc-success h1 {
+  margin: 16px 0 8px;
+  color: #ffffff;
+}
+
+.tcc-success p {
+  color: #cbd5e1;
+  margin: 6px 0;
+}
+
+.tcc-success-actions {
+  margin-top: 28px;
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.tcc-spin {
+  animation: tcc-spin 1s linear infinite;
+}
+
+@keyframes tcc-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 640px) {
+  .tcc-row,
+  .tcc-row.two-col {
+    grid-template-columns: 1fr;
+  }
+}

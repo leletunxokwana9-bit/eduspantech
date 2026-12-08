@@ -36,7 +36,7 @@ const TutorDashboard = () => {
   // ✅ CUSTOM MODAL STATE
   const [modalConfig, setModalConfig] = useState({
     isOpen: false,
-    type: 'info', // 'success', 'error', 'confirm'
+    type: 'info',
     title: '',
     message: '',
     confirmText: 'Confirm',
@@ -609,6 +609,16 @@ const TutorDashboard = () => {
             <p>Manage your sessions and help students succeed</p>
           </div>
           <div className="tutor-header-actions">
+            {/* ✅ CLASSROOM: Schedule a classroom */}
+            <button
+              className="btn-secondary"
+              style={{ background: '#7c3aed', color: '#fff', border: 'none' }}
+              onClick={() => navigate('/tutor/classrooms/new')}
+              title="Schedule a 50-person classroom"
+            >
+              <Users size={16} /> Schedule a classroom
+            </button>
+
             <a 
               href="https://calendar.google.com/calendar"
               target="_blank"

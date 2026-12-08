@@ -1,4 +1,4 @@
-// src/App.js
+// src/App.js.
 // COMPLETE APP ROUTING
 // Parent Home, Parent Navbar, Parent Profile, Parent Help Centre,
 // Tutor Protection, Student Protection, Admin Protection,

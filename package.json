@@ -16,6 +16,7 @@
     "driver.js": "^1.11.0",
     "framer-motion": "^12.42.2",
     "html2pdf.js": "^0.14.0",
+    "livekit-client": "^2.7.0",
     "lucide-react": "^1.70.0",
     "pdfjs-dist": "3.11.174",
     "react": "^19.2.7",

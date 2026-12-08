@@ -3,6 +3,7 @@
 // Parent Home, Parent Navbar, Parent Profile, Parent Help Centre,
 // Tutor Protection, Student Protection, Admin Protection,
 // Tour Guide, Session Recordings and Existing App Features.
+// + CLASSROOM BOOKING (tutor create, tutor detail)
 
 import React, { Suspense, lazy, useState, useEffect } from 'react';
 
@@ -74,6 +75,10 @@ import SessionRecordings from './pages/SessionRecordings';
 import TutorDashboard from './pages/TutorDashboard';
 import TutorStudents from './pages/TutorStudents';
 import TutorEarnings from './pages/TutorEarnings';
+
+// ✅ CLASSROOM: tutor classroom pages
+import TutorCreateClassroom from './pages/TutorCreateClassroom';
+import TutorClassroomDetail from './pages/TutorClassroomDetail';
 
 // =====================================================
 // PARENT PAGES
@@ -529,8 +534,6 @@ const StudentRoute = ({ children }) => {
 
 // =====================================================
 // SHARED USER PROFILE ROUTE
-// Allows BOTH students and tutors to access Profile.js.
-// Parents and administrators use their own profile pages.
 // =====================================================
 
 const UserProfileRoute = ({ children }) => {
@@ -569,8 +572,6 @@ const UserProfileRoute = ({ children }) => {
 
 // =====================================================
 // LIVE SESSION ROUTE
-// Allows authenticated students AND tutors.
-// Parents and administrators cannot enter live sessions.
 // =====================================================
 
 const SessionRoute = ({ children }) => {
@@ -763,9 +764,6 @@ const AppContent = () => {
   const isStandaloneSessionRecordings =
     currentPath === '/session-recordings';
 
-  // Parent routes intentionally remain visible
-  // so Navbar.js can render ParentNavbar.
-
   const hideNavigation =
     isAdminRoute ||
     isVerifyEmailRoute ||
@@ -901,7 +899,6 @@ const AppContent = () => {
 
             {/* =====================================
                 PARENT PUBLIC HOME
-                No authentication required.
             ===================================== */}
 
             <Route
@@ -1100,7 +1097,6 @@ const AppContent = () => {
 
             {/* =====================================
                 LIVE TUTORING SESSION
-                Both students and tutors can enter.
             ===================================== */}
 
             <Route
@@ -1152,8 +1148,6 @@ const AppContent = () => {
               }
             />
 
-            {/* Parent Profile */}
-
             <Route
               path="/parent-profile"
               element={
@@ -1163,8 +1157,6 @@ const AppContent = () => {
               }
             />
 
-            {/* Parent Help Centre */}
-
             <Route
               path="/parent/help/*"
               element={
@@ -1173,8 +1165,6 @@ const AppContent = () => {
                 </ParentRoute>
               }
             />
-
-            {/* Parent Session Recordings */}
 
             <Route
               path="/parent/session-recordings"
@@ -1207,6 +1197,26 @@ const AppContent = () => {
               element={
                 <TutorRoute>
                   <TutorDashboard />
+                </TutorRoute>
+              }
+            />
+
+            {/* ✅ CLASSROOM: create a new classroom */}
+            <Route
+              path="/tutor/classrooms/new"
+              element={
+                <TutorRoute>
+                  <TutorCreateClassroom />
+                </TutorRoute>
+              }
+            />
+
+            {/* ✅ CLASSROOM: view roster / start session */}
+            <Route
+              path="/tutor/classrooms/:id"
+              element={
+                <TutorRoute>
+                  <TutorClassroomDetail />
                 </TutorRoute>
               }
             />

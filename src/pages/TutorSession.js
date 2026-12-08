@@ -7,7 +7,7 @@ import {
   Users, Timer, Pencil, MessageSquare, Hand, TriangleAlert, Settings, ArrowLeft,
   Volume2, VolumeX, Highlighter, Eraser, Undo2, Redo2, Trash2, Maximize2,
   Minimize2, Paperclip, FileText, ChevronLeft, ChevronRight, X, Smile, Send,
-  GraduationCap, Presentation, LogOut, UserPlus, UserMinus, Loader2, MicOff,
+  GraduationCap, Presentation, LogOut, UserPlus, UserMinus, Loader2, MicOff, Mic,
   Minus, ArrowUpRight, Square, Circle, Type, Crosshair, Download, Eye, ShieldCheck, ShieldOff,
   Image as ImageIcon, ExternalLink
 } from 'lucide-react';
@@ -17,7 +17,7 @@ import './TutorSession.css';
 import './TutorSessionSlides.css';
 
 // ============================================
-// ICON COLOURS (change these to restyle every icon at once)
+// ICON COLOURS
 // ============================================
 const IC = {
   red: '#f87171',
@@ -30,6 +30,10 @@ const IC = {
   slate: '#94a3b8',
   white: '#ffffff'
 };
+
+// ✅ CLASSROOM: constants
+const CLASSROOM_MAX_STUDENTS = 50;
+const CLASSROOM_MAX_TOTAL = CLASSROOM_MAX_STUDENTS + 1; // +tutor
 
 // ============================================
 // SLIDE SHARING CONFIG
@@ -66,7 +70,6 @@ const formatBytes = (n) => {
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 };
 
-// File messages store their details as JSON inside the existing `message` column
 const parseFileMsg = (m) => {
   try {
     const f = JSON.parse(m.message);
@@ -126,7 +129,7 @@ const SoundGenerator = {
 const EMOJIS = ['😀','😁','😂','🤣','😃','😄','😅','😆','😉','😊','😋','😎','😍','🥰','😘','😗','😙','😚','🙂','🤗','🤩','🤔','🤨','😐','😑','😶','🙄','😏','😣','😥','😮','🤐','😯','😪','😫','😴','😌','😛','😜','😝','🤤','😒','😓','😔','😕','🙃','🤑','😲','☹️','🙁','😖','😞','😟','😤','😢','😭','😦','😧','😨','😩','🤯','😬','😰','😱','🥵','🥶','😳','🤪','😵','😡','😠','🤬','👍','👎','👊','✊','🤛','🤜','👏','🙌','👐','🤲','🤝','🙏','✌️','🤟','🤘','👌','🤌','🤞','🖕','🖐️','✋','👋','🤙','💪','🦾','🖖','👆','👇','👉','👈','🙋','🙇','💁','🙅','🙆','🙎','🙍','❤️','🧡','💛','💚','💙','💜','🖤','🤍','🤎','💔','❤️‍🔥','❤️‍🩹','💕','💞','💓','💗','💖','💘','💝','💟','📚','📖','📕','📗','📘','📙','📓','📒','📃','📜','📄','📰','📑','🔖','🏷️','💰','💵','💴','💶','💷','🪙','💳','🧾','💎','⚖️','🪝','🔧','🔩','⚙️','🗜️','⚗️','🧪','🧫','🧬','🔬','🔭','📡','💉','🩸','💊','🩹','🩺','🧴','🧵','🧶','🪡','🧥','🥼','🦺','👔','👕','👖','🧣','🧤','🧦','👗','👘','🥻','🩱','🩲','🩳','👙','👚','👛','👜','👝','🎒','👞','👟','🥾','🥿','👠','👡','🩰','👢','👑','👒','🎩','🎓','🧢','⛑️','📿','💄','💍'];
 
 // ============================================
-// PROFESSIONAL WAITING ROOM (Zoom/Meet style)
+// WAITING ROOM
 // ============================================
 const WaitingForTutor = ({ onLeave, tutorName, sessionTopic }) => {
   const [dotCount, setDotCount] = useState(1);
@@ -398,6 +401,11 @@ const TutorSession = () => {
   const [isTutorUser, setIsTutorUser] = useState(false);
   const [roleLoaded, setRoleLoaded] = useState(false);
 
+  // ✅ CLASSROOM: session mode (one_on_one vs classroom)
+  const [sessionMode, setSessionMode] = useState(
+    location.state?.sessionMode || 'one_on_one'
+  );
+
   // ============================================
   // ROLE DETECTION
   // ============================================
@@ -463,17 +471,38 @@ const TutorSession = () => {
     checkRole();
   }, []);
 
+  // ✅ CLASSROOM: fetch session mode from backend (once)
+  useEffect(() => {
+    if (!sessionId) return;
+    // If already set via route state, skip fetch
+    if (location.state?.sessionMode) return;
+
+    const API = process.env.REACT_APP_API_URL || 'https://eduspantech-backend.onrender.com/api';
+    fetch(`${API}/sessions/${sessionId}`, {
+      headers: { Authorization: `Bearer ${localStorage.getItem('accessToken') || ''}` }
+    })
+      .then(r => r.ok ? r.json() : null)
+      .then(j => {
+        const m = j?.session?.mode || j?.mode || j?.data?.mode || 'one_on_one';
+        setSessionMode(m === 'classroom' ? 'classroom' : 'one_on_one');
+      })
+      .catch(() => setSessionMode('one_on_one'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId]);
+
   // ============================================
   // WEBRTC
   // ============================================
   const {
     isConnected, participants, error: webrtcError, isAudioEnabled, connectionStatus,
     tutorJoined, audioBlocked, enableAudio, toggleAudio, leaveSession: leaveWebRTCSession,
-    broadcastWhiteboardUpdate, clearWhiteboard: clearWhiteboardRemote
+    broadcastWhiteboardUpdate, clearWhiteboard: clearWhiteboardRemote,
+    classroomFull // ✅ CLASSROOM
   } = useWebRTC(
     roleLoaded ? sessionId : null,
     roleLoaded ? userRole : 'student',
-    roleLoaded ? userId : null
+    roleLoaded ? userId : null,
+    sessionMode // ✅ CLASSROOM: 4th argument
   );
 
   const [showWaitingScreen, setShowWaitingScreen] = useState(false);
@@ -483,20 +512,27 @@ const TutorSession = () => {
 
   const prevParticipantsRef = useRef([]);
 
+  // ✅ CLASSROOM: In classroom mode, students don't wait for tutor — everyone is there
   useEffect(() => {
     if (!roleLoaded) return;
+    if (sessionMode === 'classroom') {
+      setShowWaitingScreen(false);
+      setSessionReady(true);
+      return;
+    }
     if (userRole === 'tutor') { setShowWaitingScreen(false); setSessionReady(true); return; }
     if (userRole === 'student') {
       const hasTutor = participants.some(p => p.role === 'tutor');
       if (hasTutor || tutorJoined) { setShowWaitingScreen(false); setSessionReady(true); }
       else { setShowWaitingScreen(true); setSessionReady(false); }
     }
-  }, [roleLoaded, userRole, participants, tutorJoined]);
+  }, [roleLoaded, userRole, participants, tutorJoined, sessionMode]);
 
   // ============================================
-  // TRIGGER WEBRTC OFFER (Only Tutor initiates)
+  // TRIGGER WEBRTC OFFER (Only for mesh — classroom skips this)
   // ============================================
   useEffect(() => {
+    if (sessionMode === 'classroom') return; // ✅ CLASSROOM: LiveKit handles this
     if (!isConnected || !roleLoaded) return;
     if (userRole !== 'tutor') return;
 
@@ -505,7 +541,7 @@ const TutorSession = () => {
     window.dispatchEvent(new CustomEvent('request-offer', {
       detail: { targetUserId: target.userId }
     }));
-  }, [isConnected, roleLoaded, participants, userRole]);
+  }, [isConnected, roleLoaded, participants, userRole, sessionMode]);
 
   // ============================================
   // JOIN / LEAVE POPUPS & SYSTEM MESSAGES
@@ -593,9 +629,9 @@ const TutorSession = () => {
   const [sessionStats, setSessionStats] = useState({ whiteboardActions: 0, messagesSent: 0, handRaises: 0, startTime: Date.now() });
 
   // ===== MODAL / POPUP STATES =====
-  const [handRaiseToasts, setHandRaiseToasts] = useState([]);     // tutor only: { id, userId, name, time }
-  const [permissionModal, setPermissionModal] = useState(null);    // student: { type: 'granted' | 'revoked', name }
-  const [showLeaveConfirm, setShowLeaveConfirm] = useState(false); // leave confirmation modal
+  const [handRaiseToasts, setHandRaiseToasts] = useState([]);
+  const [permissionModal, setPermissionModal] = useState(null);
+  const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
   const [chatError, setChatError] = useState('');
   const [chatUploading, setChatUploading] = useState(false);
   const [sharingUrl, setSharingUrl] = useState(null);
@@ -667,7 +703,6 @@ const TutorSession = () => {
   // ============================================
   // CHAT HELPERS
   // ============================================
-  // Adds a message once, no matter whether it arrives via DB realtime, broadcast, or our own insert
   const addMessage = useCallback((msg, opts = {}) => {
     if (!msg || msg.id == null) return;
     const { replaceId, silent } = opts;
@@ -685,7 +720,6 @@ const TutorSession = () => {
     }
   }, [userId]);
 
-  // Save to DB, then instantly push the saved row to everyone else
   const insertAndShare = useCallback(async (row, replaceId) => {
     const { data, error } = await supabase.from('messages').insert([row]).select().single();
     if (error || !data) {
@@ -778,7 +812,6 @@ const TutorSession = () => {
       return undefined;
     }
 
-    // Images need no PDF parsing: the <img> onLoad sets the aspect ratio
     if (sharedDoc.kind === 'image') {
       setPdfDoc(null);
       setPageAspect(null);
@@ -863,7 +896,6 @@ const TutorSession = () => {
         renderTaskRef.current = renderTask;
 
         await renderTask.promise;
-        console.log('PDF page rendered', { pageNum, w: canvas.width, h: canvas.height });
         if (!cancelled) setPdfLoading(false);
       } catch (err) {
         if (err?.name === 'RenderingCancelledException') return;
@@ -1105,6 +1137,31 @@ const TutorSession = () => {
     sendChannel('perm', { allowed: next });
   };
 
+  // ✅ CLASSROOM: Mute/unmute a specific student server-side
+  const setStudentSpeaking = async (studentUserId, allow) => {
+    if (!isTutor || !studentUserId) return;
+    try {
+      const API = process.env.REACT_APP_API_URL || 'https://eduspantech-backend.onrender.com/api';
+      const res = await fetch(
+        `${API}/livekit/participant/${sessionId}/${studentUserId}/speaking`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${localStorage.getItem('accessToken') || ''}`
+          },
+          body: JSON.stringify({ allow })
+        }
+      );
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        setChatError(j.error || 'Could not update mic permission.');
+      }
+    } catch (e) {
+      setChatError(e.message || 'Could not update mic permission.');
+    }
+  };
+
   const changeBackground = (bg) => {
     if (!isTutor) return;
     boardBgRef.current = bg;
@@ -1156,7 +1213,7 @@ const TutorSession = () => {
   };
 
   // ============================================
-  // WHITEBOARD MESSAGE HANDLERS (from WebRTC hook)
+  // WHITEBOARD MESSAGE HANDLERS
   // ============================================
   useEffect(() => {
     const handleWhiteboardUpdate = (event) => {
@@ -1198,7 +1255,6 @@ const TutorSession = () => {
     sendChannel('ink_sync', { byPage: peerInkRef.current });
   }, [userRole, sendChannel]);
 
-  // Start sharing a document (PDF or image) with everyone
   const activateSharedDoc = useCallback((doc) => {
     pageStrokesRef.current = {};
     peerInkRef.current = {};
@@ -1211,7 +1267,6 @@ const TutorSession = () => {
     sendSlideState(doc, 1);
   }, [setStrokes, clearWhiteboardRemote, sendSlideState]);
 
-  // Tutor clicks "Share on screen" on a file someone posted in chat
   const shareFileOnScreen = async (f) => {
     if (userRole !== 'tutor' || !f?.url) return;
     if (f.kind !== 'pdf' && f.kind !== 'image') {
@@ -1358,7 +1413,7 @@ const TutorSession = () => {
   }, [participants.length, userRole, sendSlideState, sendBoardState]);
 
   // ============================================
-  // CHAT + SLIDE + COLLABORATION MESSAGES (SUPABASE REALTIME)
+  // CHAT + SLIDE + COLLABORATION (SUPABASE REALTIME)
   // ============================================
   useEffect(() => {
     if (!sessionId || !userId) return undefined;
@@ -1382,15 +1437,12 @@ const TutorSession = () => {
     fetchMessages();
 
     const channel = supabase.channel(`chat-${sessionId}`, { config: { broadcast: { self: false } } })
-      // Path 1: DB realtime (works if enabled on the table)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `session_id=eq.${sessionId}` }, (payload) => {
         addMessage(payload.new);
       })
-      // Path 2: instant broadcast (always works)
       .on('broadcast', { event: 'chat_message' }, ({ payload }) => {
         if (payload?.message) addMessage(payload.message);
       })
-      // Hand raise: TUTOR ONLY (broadcast never echoes back to the student who sent it)
       .on('broadcast', { event: 'hand_raise' }, ({ payload }) => {
         if (userRole !== 'tutor' || !payload || payload.userId === userId) return;
         SoundGenerator.generateRaiseHandSound();
@@ -1496,7 +1548,6 @@ const TutorSession = () => {
         allowedRef.current = next;
         setAllowedIds(next);
 
-        // Show the student a friendly permission modal
         if (nowAllowed && !wasAllowed) {
           SoundGenerator.generatePermissionSound();
           setPermissionModal({ type: 'granted', name: userName });
@@ -1524,7 +1575,7 @@ const TutorSession = () => {
       })
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {
-          fetchMessages(); // catch anything missed while connecting
+          fetchMessages();
           if (userRole !== 'tutor') {
             channel.send({ type: 'broadcast', event: 'slides_request', payload: { userId } });
           }
@@ -1545,7 +1596,7 @@ const TutorSession = () => {
   }, [sessionId, userId, userRole, redraw, sendSlideState, sendBoardState, addMessage]);
 
   // ============================================
-  // AUTO-DISMISS: hand-raise popups (12s), permission modal (6s), chat error (5s)
+  // AUTO-DISMISS
   // ============================================
   useEffect(() => {
     if (!handRaiseToasts.length) return undefined;
@@ -1570,7 +1621,6 @@ const TutorSession = () => {
     return () => clearTimeout(t);
   }, [chatError]);
 
-  // if the tutor takes drawing away while a student is mid-stroke or typing
   useEffect(() => {
     if (canDraw) return;
     isDrawingRef.current = false;
@@ -1656,7 +1706,7 @@ const TutorSession = () => {
   };
 
   // ============================================
-  // SEND MESSAGE (instant for sender, instant broadcast for everyone else)
+  // SEND MESSAGE
   // ============================================
   const sendMessage = async (e) => {
     e?.preventDefault();
@@ -1670,7 +1720,6 @@ const TutorSession = () => {
     if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     sendChannel('stopped_typing', { userId });
 
-    // Show it instantly for the sender
     const tempId = `tmp-${newId()}`;
     const row = {
       session_id: sessionId,
@@ -1691,7 +1740,7 @@ const TutorSession = () => {
   };
 
   // ============================================
-  // CHAT FILE UPLOAD (students and tutors)
+  // CHAT FILE UPLOAD
   // ============================================
   const handleChatFilePicked = async (e) => {
     const file = e.target.files?.[0];
@@ -1769,7 +1818,7 @@ const TutorSession = () => {
   };
 
   // ============================================
-  // RAISE HAND (popup shows on the TUTOR screen only)
+  // RAISE HAND
   // ============================================
   const toggleRaiseHand = async () => {
     const newState = !isHandRaised;
@@ -1778,11 +1827,7 @@ const TutorSession = () => {
     if (newState) {
       SoundGenerator.generateRaiseHandSound();
       setSessionStats(prev => ({ ...prev, handRaises: prev.handRaises + 1 }));
-
-      // Instant popup for the tutor only
       sendChannel('hand_raise', { id: newId(), userId, name: userName || 'A student' });
-
-      // Chat log entry (not a popup)
       insertAndShare({
         session_id: sessionId,
         sender_id: userId,
@@ -1799,7 +1844,7 @@ const TutorSession = () => {
   const insertEmoji = (emoji) => { setNewMessage(prev => prev + emoji); setShowEmojiPicker(false); chatInputRef.current?.focus(); };
 
   // ============================================
-  // LEAVE / END SESSION (with confirmation)
+  // LEAVE / END SESSION
   // ============================================
   const endSession = async () => {
     if (sessionEnded) return;
@@ -1852,6 +1897,21 @@ const TutorSession = () => {
   );
 
   if (!roleLoaded) return <div className="session-loading"><div className="loading-spinner"></div><p>Loading session...</p></div>;
+
+  // ✅ CLASSROOM: full-room screen
+  if (sessionMode === 'classroom' && classroomFull) {
+    return (
+      <div className="session-loading">
+        <h2><Users size={22} color={IC.amber} className="ic-inline" /> Classroom is full</h2>
+        <p style={{ maxWidth: 420, textAlign: 'center', color: IC.slate }}>
+          This classroom has reached its {CLASSROOM_MAX_STUDENTS}-student limit.
+          Please contact your tutor or try the next session.
+        </p>
+        <button onClick={() => navigate('/my-sessions')}>Back to My Sessions</button>
+      </div>
+    );
+  }
+
   if (!tutor) {
     return (
       <div className="session-loading">
@@ -1860,7 +1920,7 @@ const TutorSession = () => {
       </div>
     );
   }
-  if (showWaitingScreen && userRole === 'student') {
+  if (showWaitingScreen && userRole === 'student' && sessionMode !== 'classroom') {
     return (
       <WaitingForTutor
         onLeave={handleLeaveWaitingRoom}
@@ -1871,6 +1931,7 @@ const TutorSession = () => {
   }
 
   const inkColorNow = isTutor ? selectedColor : myInkColor;
+  const showSenderNames = sessionMode === 'classroom' || participants.length > 2;
 
   return (
     <div
@@ -1888,7 +1949,7 @@ const TutorSession = () => {
         </div>
       )}
 
-      {/* ===== TUTOR ONLY: HAND-RAISE POPUP ===== */}
+      {/* TUTOR: HAND-RAISE POPUP */}
       {isTutor && handRaiseToasts.length > 0 && (
         <div className="hand-modal-stack" role="alert" aria-live="assertive">
           {handRaiseToasts.map(t => {
@@ -1906,6 +1967,15 @@ const TutorSession = () => {
                       <Pencil size={13} /> Allow drawing
                     </button>
                   )}
+                  {/* ✅ CLASSROOM: allow speaking too */}
+                  {sessionMode === 'classroom' && (
+                    <button
+                      className="hand-modal-btn allow"
+                      onClick={() => { setStudentSpeaking(t.userId, true); dismiss(); }}
+                    >
+                      <Mic size={13} /> Allow speaking
+                    </button>
+                  )}
                   <button className="hand-modal-btn" onClick={dismiss}>Dismiss</button>
                 </div>
                 <button className="hand-modal-x" aria-label="Dismiss" onClick={dismiss}><X size={14} /></button>
@@ -1915,7 +1985,7 @@ const TutorSession = () => {
         </div>
       )}
 
-      {/* ===== STUDENT: PERMISSION CHANGE MODAL ===== */}
+      {/* STUDENT: PERMISSION CHANGE MODAL */}
       {!isTutor && permissionModal && (
         <div className="permission-modal-backdrop" onClick={() => setPermissionModal(null)}>
           <div className={`permission-modal ${permissionModal.type}`} onClick={e => e.stopPropagation()}>
@@ -1939,7 +2009,7 @@ const TutorSession = () => {
         </div>
       )}
 
-      {/* ===== LEAVE CONFIRMATION MODAL ===== */}
+      {/* LEAVE CONFIRMATION MODAL */}
       {showLeaveConfirm && (
         <div className="leave-confirm-backdrop" onClick={() => setShowLeaveConfirm(false)}>
           <div className="leave-confirm-modal" onClick={e => e.stopPropagation()}>
@@ -1984,7 +2054,11 @@ const TutorSession = () => {
                   : <><Loader2 size={14} color={IC.amber} className="spin" /> Connecting...</>}
               </span>
               <span className="session-timer"><Timer size={14} color={IC.cyan} /> {formatTime(timeElapsed)}</span>
-              <span className="session-participants"><Users size={14} color={IC.blue} /> {participants.length}</span>
+              <span className="session-participants">
+                <Users size={14} color={IC.blue} /> {participants.length}
+                {/* ✅ CLASSROOM: show cap */}
+                {sessionMode === 'classroom' && ` / ${CLASSROOM_MAX_TOTAL}`}
+              </span>
               <span className="session-stats">
                 <Pencil size={14} color={IC.violet} /> {sessionStats.whiteboardActions}
                 <span style={{ opacity: 0.4 }}>|</span>
@@ -2268,15 +2342,31 @@ const TutorSession = () => {
                       )}
                       <span className="role-badge">{p.role === 'tutor' ? 'Tutor' : 'Student'}</span>
                       {isTutorUser && isStudentRow && p.userId !== userId && (
-                        <button
-                          type="button"
-                          className={`perm-btn ${mayDraw ? 'on' : ''}`}
-                          onClick={() => togglePermission(p.userId)}
-                          title={mayDraw ? 'Drawing allowed. Click to make view only' : 'View only. Click to allow drawing'}
-                          aria-pressed={mayDraw}
-                        >
-                          {mayDraw ? <Pencil size={13} color={IC.green} /> : <Eye size={13} color={IC.slate} />}
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            className={`perm-btn ${mayDraw ? 'on' : ''}`}
+                            onClick={() => togglePermission(p.userId)}
+                            title={mayDraw ? 'Drawing allowed. Click to make view only' : 'View only. Click to allow drawing'}
+                            aria-pressed={mayDraw}
+                          >
+                            {mayDraw ? <Pencil size={13} color={IC.green} /> : <Eye size={13} color={IC.slate} />}
+                          </button>
+                          {/* ✅ CLASSROOM: mic toggle */}
+                          {sessionMode === 'classroom' && (
+                            <button
+                              type="button"
+                              className={`perm-btn ${p.audioEnabled ? 'on' : ''}`}
+                              onClick={() => setStudentSpeaking(p.userId, !p.audioEnabled)}
+                              title={p.audioEnabled ? 'Mic on. Click to mute' : 'Muted. Click to allow speaking'}
+                              aria-pressed={p.audioEnabled}
+                            >
+                              {p.audioEnabled
+                                ? <Mic size={13} color={IC.green} />
+                                : <MicOff size={13} color={IC.red} />}
+                            </button>
+                          )}
+                        </>
                       )}
                       {!p.audioEnabled && <MicOff size={14} color={IC.red} />}
                     </div>
@@ -2319,7 +2409,8 @@ const TutorSession = () => {
                     const canShow = isTutor && (f.kind === 'pdf' || f.kind === 'image');
                     return (
                       <div key={msg.id} className={`msg-wrapper ${isMe ? 'outgoing' : 'incoming'}`}>
-                        {!isMe && participants.length > 2 && (
+                        {/* ✅ CLASSROOM: always show names in classroom */}
+                        {!isMe && showSenderNames && (
                           <div className="sender-name">
                             <span className="color-dot" style={{ background: getSenderColor(msg.sender_name) }}></span>
                             {msg.sender_name}
@@ -2365,7 +2456,8 @@ const TutorSession = () => {
 
                   return (
                     <div key={msg.id} className={`msg-wrapper ${isMe ? 'outgoing' : 'incoming'}`}>
-                      {!isMe && participants.length > 2 && (
+                      {/* ✅ CLASSROOM: always show names in classroom */}
+                      {!isMe && showSenderNames && (
                         <div className="sender-name">
                           <span className="color-dot" style={{ background: getSenderColor(msg.sender_name) }}></span>
                           {msg.sender_name}

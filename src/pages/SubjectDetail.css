@@ -1,4 +1,3 @@
-
 /* =========================================================
    EDUSPANTECH — SUBJECT DETAIL
    Dark theme aligned with Profile.css (#0a0e1a / #141b2d)
@@ -393,9 +392,6 @@
   margin: 0 auto 20px;
   border-radius: 18px;
   background: var(--sd-accent-soft);
-   
-/* Continuation — lines 401–800 */
-
   font-size: 28px;
 }
 
@@ -1855,4 +1851,94 @@
   .sd-paper-record-actions {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* =========================================================
+   CLASSROOMS TAB
+========================================================= */
+.sd-classrooms-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.sd-classroom-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px;
+  background: var(--sd-surface-raised);
+  border: 1px solid var(--sd-border);
+  border-radius: 12px;
+  gap: 20px;
+  flex-wrap: wrap;
+  transition: border-color 0.2s ease;
+}
+
+.sd-classroom-card:hover {
+  border-color: var(--sd-border-strong);
+}
+
+.sd-classroom-info h4 {
+  margin: 0 0 8px 0;
+  font-size: 15px;
+  font-weight: 750;
+  color: #ffffff;
+}
+
+.sd-classroom-meta {
+  display: flex;
+  gap: 16px;
+  color: var(--sd-muted);
+  font-size: 12px;
+  font-weight: 600;
+  flex-wrap: wrap;
+}
+
+.sd-classroom-meta span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sd-classroom-tutor {
+  font-size: 11px;
+  color: var(--sd-accent);
+  margin: 8px 0 0 0;
+  font-weight: 700;
+}
+
+.sd-classroom-book-btn {
+  padding: 10px 20px;
+  background: linear-gradient(135deg, #4f46e5, #7c3aed);
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.sd-classroom-book-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(79, 70, 229, 0.3);
+}
+
+.sd-classroom-book-btn:disabled {
+  background: var(--sd-surface-soft);
+  color: var(--sd-muted);
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.sd-classroom-booked {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #22c55e;
+  font-weight: 700;
+  font-size: 13px;
 }

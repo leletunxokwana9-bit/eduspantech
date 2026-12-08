@@ -1,3 +1,4 @@
+
 // src/pages/SubjectDetail.js
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -38,6 +39,16 @@ const SubjectDetail = () => {
   const [contentReload, setContentReload] = useState(0);
   const [expandedTopics, setExpandedTopics] = useState({});
   const [activeResource, setActiveResource] = useState(null);
+
+  // ===== SUBJECT-SPECIFIC PAST PAPERS =====
+  const [pastPapers, setPastPapers] = useState([]);
+  const [papersLoading, setPapersLoading] = useState(false);
+  const [papersError, setPapersError] = useState(null);
+  const [papersReload, setPapersReload] = useState(0);
+  const [papersYear, setPapersYear] = useState('all');
+  const [papersMonth, setPapersMonth] = useState('all');
+  const [papersSession, setPapersSession] = useState('all');
+  const [papersType, setPapersType] = useState('all');
 
   // ===== SOUND HOOK =====
   const {
@@ -188,7 +199,6 @@ const SubjectDetail = () => {
           setContentTree({ topics: [], subjectResources: [] });
           return;
         }
-
         const src = json.data || json;
         setContentTree({
           topics: src.topics || [],
@@ -204,6 +214,44 @@ const SubjectDetail = () => {
 
     return () => { cancelled = true; };
   }, [subject?.id, contentReload]);
+
+  // ===== FETCH PAPERS FOR THIS SUBJECT ONLY =====
+  // API contract: GET /content/subjects/:subjectId/papers
+  // Expected response: { success: true, papers: [...] } (or data.papers).
+  // Each record uses the existing subjects-page fields: year, month, session,
+  // paper_number, paper_url, memo_url, is_mock and title.
+  useEffect(() => {
+    if (!subject?.id) return undefined;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        setPapersLoading(true);
+        setPapersError(null);
+        const token = localStorage.getItem('accessToken');
+        const response = await fetch(`${API_BASE_URL}/content/subjects/${subject.id}/papers`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {}
+        });
+        const json = await response.json().catch(() => ({}));
+        if (cancelled) return;
+        if (!response.ok || json.success === false) {
+          throw new Error(json.error || json.message || `Could not load papers (error ${response.status}).`);
+        }
+        const payload = json.data || json;
+        const rows = Array.isArray(payload) ? payload : (payload.papers || json.papers || []);
+        setPastPapers(Array.isArray(rows) ? rows : []);
+      } catch (error) {
+        if (!cancelled) {
+          setPastPapers([]);
+          setPapersError(error.message || 'We could not load past papers.');
+        }
+      } finally {
+        if (!cancelled) setPapersLoading(false);
+      }
+    })();
+
+    return () => { cancelled = true; };
+  }, [subject?.id, papersReload]);
 
   // If subject not found (after we have really looked for it), redirect
   useEffect(() => {
@@ -532,7 +580,8 @@ const SubjectDetail = () => {
   const tabs = [
     { id: 'overview', label: '📋 Overview' },
     { id: 'topics', label: '📚 Topics & Content' },
-    { id: 'schedule', label: '🕐 Schedule' }
+    { id: 'schedule', label: '🕐 Schedule' },
+    { id: 'papers', label: '📄 Past Papers' }
   ];
 
   if (homeLoading || isCheckingAuth || !subjectLookupDone) {
@@ -576,6 +625,38 @@ const SubjectDetail = () => {
   ) + contentTree.subjectResources.length;
 
   const topicCount = contentTree.topics.length;
+
+  const paperYears = [...new Set(pastPapers.map((p) => p.year).filter(Boolean))]
+    .sort((a, b) => Number(b) - Number(a));
+  const paperMonths = [...new Set(pastPapers.map((p) => p.month).filter((m) => m !== null && m !== undefined && m !== ''))];
+  const paperSessions = [...new Set(pastPapers.map((p) => p.session).filter(Boolean))];
+  const paperTypes = [...new Set(pastPapers.map((p) => p.paper_type || p.type || (p.is_mock ? 'Mock' : 'Exam')).filter(Boolean))];
+  const filteredSubjectPapers = pastPapers.filter((paper) => {
+    if (papersYear !== 'all' && String(paper.year) !== String(papersYear)) return false;
+    if (papersMonth !== 'all' && String(paper.month) !== String(papersMonth)) return false;
+    if (papersSession !== 'all' && String(paper.session) !== String(papersSession)) return false;
+    const type = paper.paper_type || paper.type || (paper.is_mock ? 'Mock' : 'Exam');
+    if (papersType !== 'all' && String(type) !== String(papersType)) return false;
+    return true;
+  }).sort((a, b) => Number(b.year || 0) - Number(a.year || 0));
+
+  const monthLabel = (month) => {
+    const numeric = Number(month);
+    if (numeric >= 1 && numeric <= 12) return new Date(2000, numeric - 1, 1).toLocaleString('en', { month: 'long' });
+    return String(month);
+  };
+
+  const openPaperDocument = (paper, kind) => {
+    const url = kind === 'memo' ? paper.memo_url : paper.paper_url;
+    if (!url) return;
+    handleResourceClick({
+      id: `${paper.id || paper.year || 'paper'}-${kind}`,
+      type: 'pdf',
+      name: `${paper.title || subject.name} · ${paper.year || ''} ${paper.session || ''} ${kind === 'memo' ? 'Memo' : 'Question Paper'}`.trim(),
+      description: [paper.year, paper.month ? monthLabel(paper.month) : null, paper.session, paper.paper_number].filter(Boolean).join(' · '),
+      url
+    });
+  };
 
   return (
     <main className="subject-detail-container sd-redesign">
@@ -701,7 +782,7 @@ const SubjectDetail = () => {
                     className={activeTab === tab.id ? 'active' : ''}
                     onClick={() => handleTabSwitch(tab.id)}
                   >
-                    {tab.id === 'overview' ? 'Overview' : tab.id === 'topics' ? 'Curriculum & resources' : 'Schedule'}
+                    {tab.id === 'overview' ? 'Overview' : tab.id === 'topics' ? 'Curriculum & resources' : tab.id === 'schedule' ? 'Schedule' : 'Past Papers'}
                   </button>
                 ))}
               </nav>
@@ -716,7 +797,6 @@ const SubjectDetail = () => {
                     <p>{subject.longDescription || subject.long_description || subject.description || 'Learning information for this subject will appear here as it is published.'}</p>
                   </div>
                   <div className="sd-overview-facts">
-                    <div><span>Subject</span><strong>{subject.name}</strong></div>
                     <div><span>Learning tier</span><strong>{getCohortTier()}</strong></div>
                     <div><span>Region</span><strong>{getRegion()}</strong></div>
                     <div><span>Infrastructure region</span><strong>{getAWSRegion()}</strong></div>
@@ -833,6 +913,48 @@ const SubjectDetail = () => {
                     <p>Session times should be shown from your actual bookings. Visit your dashboard to view and manage scheduled tutoring sessions.</p>
                     <button type="button" className="sd-inline-action" onClick={() => navigate('/dashboard')}>Open learner dashboard →</button>
                   </div>
+                </div>
+              )}
+
+              {activeTab === 'papers' && (
+                <div className="sd-papers-panel">
+                  <div className="sd-panel-heading">
+                    <div><span className="sd-panel-index">04 / EXAM PRACTICE</span><h3>Past Papers & Memos</h3></div>
+                    <span>{papersLoading ? 'Loading…' : `${filteredSubjectPapers.length} items`}</span>
+                  </div>
+                  <p className="sd-papers-intro">Browse examination papers and marking guidelines for {subject.name}. Open either document in the same professional viewer used for curriculum resources.</p>
+
+                  <div className="sd-papers-filters">
+                    <label><span>Year</span><select value={papersYear} onChange={(e) => setPapersYear(e.target.value)}><option value="all">All years</option>{paperYears.map((year) => <option key={year} value={year}>{year}</option>)}</select></label>
+                    <label><span>Month</span><select value={papersMonth} onChange={(e) => setPapersMonth(e.target.value)}><option value="all">All months</option>{paperMonths.map((month) => <option key={month} value={month}>{monthLabel(month)}</option>)}</select></label>
+                    <label><span>Session</span><select value={papersSession} onChange={(e) => setPapersSession(e.target.value)}><option value="all">All sessions</option>{paperSessions.map((session) => <option key={session} value={session}>{session}</option>)}</select></label>
+                    <label><span>Paper type</span><select value={papersType} onChange={(e) => setPapersType(e.target.value)}><option value="all">All types</option>{paperTypes.map((type) => <option key={type} value={type}>{type}</option>)}</select></label>
+                    <button type="button" className="sd-papers-clear" onClick={() => { setPapersYear('all'); setPapersMonth('all'); setPapersSession('all'); setPapersType('all'); }}>Clear filters</button>
+                  </div>
+
+                  {papersLoading ? (
+                    <div className="sd-content-loading"><div className="loading-spinner" /><p>Loading past papers and memos…</p></div>
+                  ) : papersError ? (
+                    <div className="sd-empty-content"><div className="sd-empty-symbol">⚠</div><h4>We couldn't load past papers</h4><p>{papersError}</p><button type="button" className="sd-inline-action" onClick={() => setPapersReload((n) => n + 1)}>Try again</button></div>
+                  ) : filteredSubjectPapers.length === 0 ? (
+                    <div className="sd-empty-content"><div className="sd-empty-symbol">▤</div><h4>No papers match these filters</h4><p>Try another year, month or session, or check back when more papers are published.</p><button type="button" className="sd-inline-action" onClick={() => { setPapersYear('all'); setPapersMonth('all'); setPapersSession('all'); setPapersType('all'); }}>Clear filters</button></div>
+                  ) : (
+                    <div className="sd-papers-list">
+                      {filteredSubjectPapers.map((paper) => (
+                        <article className="sd-paper-record" key={paper.id || `${paper.year}-${paper.month}-${paper.session}-${paper.paper_number}`}>
+                          <div className="sd-paper-record-meta">
+                            <span className="sd-res-icon">📄</span>
+                            <div className="sd-res-body"><strong className="sd-res-name">{paper.title || `${subject.name} ${paper.year || ''} ${paper.paper_number || ''}`}</strong><span className="sd-res-desc">{[paper.year, paper.month ? monthLabel(paper.month) : null, paper.session, paper.paper_number, paper.paper_type || (paper.is_mock ? 'Mock' : null)].filter(Boolean).join(' · ')}</span></div>
+                          </div>
+                          <div className="sd-paper-record-actions">
+                            {paper.paper_url && <button type="button" className="sd-resource-card sd-paper-open" onClick={() => openPaperDocument(paper, 'paper')}><span className="sd-res-icon">📄</span><span className="sd-res-body"><strong className="sd-res-name">Question paper</strong><span className="sd-res-desc">Open document viewer</span></span><span className="sd-resource-arrow">↗</span></button>}
+                            {paper.memo_url && <button type="button" className="sd-resource-card sd-paper-open" onClick={() => openPaperDocument(paper, 'memo')}><span className="sd-res-icon">✓</span><span className="sd-res-body"><strong className="sd-res-name">Memo / marking guideline</strong><span className="sd-res-desc">Open document viewer</span></span><span className="sd-resource-arrow">↗</span></button>}
+                            {!paper.paper_url && !paper.memo_url && <span className="sd-res-desc">Documents are not available yet.</span>}
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

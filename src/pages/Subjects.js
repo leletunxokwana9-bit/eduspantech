@@ -100,12 +100,6 @@ const monogram = (name) => {
   return (parts[0][0] + parts[1][0]).toUpperCase();
 };
 
-const formatYearRange = (min, max) => {
-  if (!min && !max) return null;
-  if (min && max && min !== max) return `${min}–${max}`;
-  return String(min || max);
-};
-
 const buildSearchIndex = (subject, categories, grades) => {
   const cat = categories.find(
     (c) => c.key === subject.category_key || c.id === subject.category_id
@@ -179,12 +173,7 @@ const Subjects = () => {
   // Category list expansion: collapsed state displays a maximum of three rows.
   const [categoriesExpanded, setCategoriesExpanded] = useState(false);
 
-  const [papersSubject, setPapersSubject] = useState('all');
-  const [papersYear, setPapersYear] = useState('all');
-  const [papersSession, setPapersSession] = useState('all');
-
   const resultsRef = useRef(null);
-  const papersRef = useRef(null);
   const headingRef = useRef(null);
   const searchRef = useRef(null);
 
@@ -195,7 +184,6 @@ const Subjects = () => {
   const grades = data?.grades || [];
   const categories = data?.categories || [];
   const allSubjects = data?.subjects || [];
-  const papers = data?.papers || [];
   const jumpBackIn = data?.jumpBackIn || [];
   const access = data?.access || {};
   const loggedIn = !!data?.loggedIn;
@@ -382,63 +370,11 @@ const Subjects = () => {
     return list;
   }, [baseFiltered, sortBy]);
 
-  const papersInView = useMemo(() => {
-    const subjectIds = new Set(visibleSubjects.map((s) => s.id));
-    return papers.filter((p) => subjectIds.has(p.subject_id));
-  }, [papers, visibleSubjects]);
-
-  const papersYears = useMemo(() => {
-    const set = new Set(papersInView.map((p) => p.year).filter(Boolean));
-    return Array.from(set).sort((a, b) => b - a);
-  }, [papersInView]);
-
-  const papersSessions = useMemo(() => {
-    const set = new Set(papersInView.map((p) => p.session).filter(Boolean));
-    return Array.from(set);
-  }, [papersInView]);
-
-  const filteredPapers = useMemo(() => {
-    return papersInView.filter((p) => {
-      if (papersSubject !== 'all' && p.subject_id !== papersSubject) return false;
-      if (papersYear !== 'all' && String(p.year) !== String(papersYear)) {
-        return false;
-      }
-      if (papersSession !== 'all' && p.session !== papersSession) return false;
-      return true;
-    });
-  }, [papersInView, papersSubject, papersYear, papersSession]);
-
-  const papersBySubject = useMemo(() => {
-    const map = {};
-
-    filteredPapers.forEach((p) => {
-      (map[p.subject_id] = map[p.subject_id] || []).push(p);
-    });
-
-    Object.values(map).forEach((arr) =>
-      arr.sort((a, b) => (b.year || 0) - (a.year || 0))
-    );
-
-    return map;
-  }, [filteredPapers]);
-
   const clearFilters = () => {
     setSelectedGrade(null);
     setSearchQuery('');
     setSelectedCategory(null);
-    setPapersSubject('all');
-    setPapersYear('all');
-    setPapersSession('all');
     setCategoriesExpanded(false);
-  };
-
-  const jumpToPapers = () => {
-    if (papersRef.current) {
-      papersRef.current.scrollIntoView({
-        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-        block: 'start',
-      });
-    }
   };
 
   const focusSearch = () => searchRef.current?.focus();
@@ -604,13 +540,6 @@ const Subjects = () => {
               </button>
             )}
 
-            <button
-              type="button"
-              className="subjects-jump-papers"
-              onClick={jumpToPapers}
-            >
-              Past papers ↓
-            </button>
           </div>
         </div>
 
@@ -848,15 +777,13 @@ const Subjects = () => {
                 const grade = gradeByKey[subject.grade_key];
                 const gradeLabel = grade?.label || subject.grade_label || canonicalGrade(subject.grade_key)?.label || levelLabel(subject.grade_key);
                 const stats = subject.stats || {};
-                const paperRange = formatYearRange(stats.paperYearMin, stats.paperYearMax);
-                const hasStats = typeof stats.topicsCovered === 'number' || typeof stats.lessonCount === 'number' || typeof stats.paperCount === 'number' || typeof stats.mockCount === 'number';
+                const hasStats = typeof stats.topicsCovered === 'number' || typeof stats.lessonCount === 'number' || typeof stats.mockCount === 'number';
                 const isExpanded = expandedSubjectId === subject.id;
 
                 const detailedStats = (
                   <dl className="subjects-page-stats">
                     {typeof stats.topicsCovered === 'number' && <div><dt>{text('stat_topics') || 'Topics'}</dt><dd>{stats.topicsCovered}{stats.topicsTotal ? ` of ${stats.topicsTotal}` : ''}</dd></div>}
                     {typeof stats.lessonCount === 'number' && <div><dt>{text('stat_lessons') || 'Lessons'}</dt><dd>{stats.lessonCount}</dd></div>}
-                    {typeof stats.paperCount === 'number' && <div><dt>{text('stat_past_papers') || 'Past papers'}</dt><dd>{stats.paperCount}{paperRange && <span className="subjects-page-range"> ({paperRange})</span>}</dd></div>}
                     {typeof stats.mockCount === 'number' && <div><dt>{text('stat_mocks') || 'Mocks'}</dt><dd>{stats.mockCount}</dd></div>}
                   </dl>
                 );
@@ -879,12 +806,11 @@ const Subjects = () => {
                           <div className="subjects-expanded-panel" id={`subject-details-${subject.id}`}>
                             <div className="subjects-expanded-heading">
                               <div><h3>{subject.name}</h3>{gradeLabel && <span className="subjects-grade-badge">{gradeLabel}</span>}</div>
-                              <p>{subject.description || 'Explore lessons, topics, practice papers and assessments for this subject.'}</p>
+                              <p>{subject.description || 'Explore lessons, topics, resources and assessments for this subject.'}</p>
                             </div>
                             {hasStats ? detailedStats : <p className="subjects-page-coming-soon">{text('coming_soon_label') || 'Content coming soon'}</p>}
                             <div className="subjects-page-card-footer">
                               <Link to={`/subjects/${subject.slug}`} className="subjects-view-link">{text('view_subject_label') || 'View Subject'} →</Link>
-                              <Link to={`/subjects/${subject.slug}/papers`} className="subjects-page-arrow-btn" aria-label={text('view_papers_label') || 'View past papers'}>→</Link>
                             </div>
                           </div>
                         )}
@@ -900,7 +826,6 @@ const Subjects = () => {
                         {hasStats ? detailedStats : <p className="subjects-page-coming-soon">{text('coming_soon_label') || 'Content coming soon'}</p>}
                         <div className="subjects-page-card-footer">
                           <Link to={`/subjects/${subject.slug}`} className="subjects-view-link">{text('view_subject_label') || 'View Subject'} →</Link>
-                          <Link to={`/subjects/${subject.slug}/papers`} className="subjects-page-arrow-btn" aria-label={text('view_papers_label') || 'View past papers'}>→</Link>
                         </div>
                       </div>
                     )}
@@ -960,168 +885,6 @@ const Subjects = () => {
             title="Nothing to show."
             hint="Recently opened subjects and papers will appear here."
           />
-        )}
-      </section>
-
-      <section
-        ref={papersRef}
-        className="subjects-papers"
-        aria-labelledby="subjects-papers-title"
-      >
-        <div className="subjects-section-header">
-          <div>
-            <h2 id="subjects-papers-title">
-              {text('papers_title') || 'Past Papers & Memos'}
-            </h2>
-
-            <p>
-              {text('papers_subtitle') ||
-                'Practise with real exam papers and check against the memos.'}
-            </p>
-          </div>
-        </div>
-
-        <div className="subjects-papers-filters">
-          <label className="subjects-papers-filter">
-            <span>{text('papers_filter_subject') || 'Subject'}</span>
-
-            <select
-              value={papersSubject}
-              onChange={(e) => setPapersSubject(e.target.value)}
-            >
-              <option value="all">{text('filter_all') || 'All'}</option>
-
-              {visibleSubjects.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="subjects-papers-filter">
-            <span>{text('papers_filter_year') || 'Year'}</span>
-
-            <select
-              value={papersYear}
-              onChange={(e) => setPapersYear(e.target.value)}
-            >
-              <option value="all">{text('filter_all') || 'All'}</option>
-
-              {papersYears.map((y) => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="subjects-papers-filter">
-            <span>{text('papers_filter_session') || 'Session'}</span>
-
-            <select
-              value={papersSession}
-              onChange={(e) => setPapersSession(e.target.value)}
-            >
-              <option value="all">{text('filter_all') || 'All'}</option>
-
-              {papersSessions.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        {filteredPapers.length === 0 ? (
-          <EmptyState
-            title={text('papers_empty') || 'No papers yet.'}
-            hint="Try a different filter, or check back soon for more."
-            action={text('clear_filters_label') || 'Clear filters'}
-            onAction={() => {
-              setPapersSubject('all');
-              setPapersYear('all');
-              setPapersSession('all');
-            }}
-          />
-        ) : (
-          Object.entries(papersBySubject).map(([subjectId, list]) => {
-            const subject = visibleSubjects.find(
-              (s) => String(s.id) === String(subjectId)
-            );
-
-            if (!subject) return null;
-
-            return (
-              <div key={subjectId} className="subjects-papers-group">
-                <h3 className="subjects-papers-group-title">
-                  {subject.name}
-                </h3>
-
-                <ul className="subjects-papers-list">
-                  {list.map((p) => (
-                    <li key={p.id} className="subjects-paper-row">
-                      <span className="subjects-paper-meta">
-                        <span className="subjects-paper-year">
-                          {p.year || ''}
-                        </span>
-
-                        <span className="subjects-paper-session">
-                          {p.session || ''}
-                        </span>
-
-                        <span className="subjects-paper-number">
-                          {p.paper_number ||
-                            (p.is_mock ? p.title : '') ||
-                            ''}
-                        </span>
-
-                        {p.is_mock && (
-                          <span className="subjects-paper-tag">
-                            {text('tag_mock') || 'Mock'}
-                          </span>
-                        )}
-                      </span>
-
-                      <span className="subjects-paper-links">
-                        {p.paper_url && (
-                          <a
-                            href={p.paper_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="subjects-paper-link"
-                          >
-                            {text('paper_label') || 'Paper'}
-                          </a>
-                        )}
-
-                        {p.paper_url && p.memo_url && (
-                          <span
-                            className="subjects-paper-sep"
-                            aria-hidden="true"
-                          >
-                            |
-                          </span>
-                        )}
-
-                        {p.memo_url && (
-                          <a
-                            href={p.memo_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="subjects-paper-link"
-                          >
-                            {text('memo_label') || 'Memo'}
-                          </a>
-                        )}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            );
-          })
         )}
       </section>
 

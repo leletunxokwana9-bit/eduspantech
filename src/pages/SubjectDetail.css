@@ -1,3 +1,4 @@
+
 /* =========================================================
    EDUSPANTECH — SUBJECT DETAIL
    Dark theme aligned with Profile.css (#0a0e1a / #141b2d)
@@ -189,11 +190,7 @@
   overflow-wrap: anywhere;
 }
 
-/* ---------- 5. HERO ----------
-   Layout (desktop): [ copy ........ ][ icon ][ actions ]
-   The icon lives in its own reserved column on the right, and the
-   copy is width-limited so the two can never overlap.
-------------------------------------------------------- */
+/* ---------- 5. HERO ---------- */
 .sd-hero {
   position: relative;
   display: flex;
@@ -214,7 +211,7 @@
   z-index: 2;
   flex: 1 1 auto;
   min-width: 0;
-  max-width: calc(100% - 190px - 190px - 64px); /* actions + icon column + gaps */
+  max-width: calc(100% - 190px - 190px - 64px);
 }
 
 .sd-eyebrow {
@@ -324,8 +321,6 @@
   background: rgba(255, 255, 255, 0.1) !important;
 }
 
-/* Decorative icon: sits in its own column to the left of the actions.
-   Emoji ignore colour alpha, so fade with opacity instead. */
 .sd-hero-mark {
   position: absolute;
   z-index: 1;
@@ -398,6 +393,9 @@
   margin: 0 auto 20px;
   border-radius: 18px;
   background: var(--sd-accent-soft);
+   
+/* Continuation — lines 401–800 */
+
   font-size: 28px;
 }
 
@@ -1488,7 +1486,7 @@
   overflow: hidden;
   border: 1px solid var(--sd-border-strong);
   border-radius: 12px;
-  background: #ffffff; /* whiteboard stays a white drawing surface */
+  background: #ffffff;
 }
 
 .whiteboard-preview img {
@@ -1524,8 +1522,6 @@
    RESPONSIVE
 ========================================================= */
 
-/* Tablet / small laptop: icon moves to top-right corner and the
-   copy is pushed down below it, so nothing can collide. */
 @media (max-width: 1100px) {
   .sd-workspace {
     grid-template-columns: minmax(0, 1fr) 250px;
@@ -1736,5 +1732,127 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---------- SUBJECT PAST PAPERS & MEMOS ---------- */
+.sd-papers-intro {
+  margin: -10px 0 22px;
+  color: var(--sd-muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.sd-papers-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(120px, 1fr)) auto;
+  align-items: end;
+  gap: 10px;
+  margin-bottom: 20px;
+  padding: 14px;
+  border: 1px solid var(--sd-border);
+  border-radius: 11px;
+  background: rgba(255,255,255,.025);
+}
+
+.sd-papers-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  color: var(--sd-muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.sd-papers-filters select {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--sd-border-strong);
+  border-radius: 8px;
+  background: var(--sd-surface-raised);
+  color: var(--sd-text);
+  font: inherit;
+  font-size: 11px;
+}
+
+.sd-papers-clear {
+  min-height: 40px;
+  padding: 0 13px;
+  border: 1px solid rgba(165,180,252,.25);
+  border-radius: 8px;
+  background: var(--sd-accent-soft);
+  color: var(--sd-accent);
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.sd-papers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sd-paper-record {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--sd-border);
+  border-radius: 11px;
+  background: var(--sd-surface);
+}
+
+.sd-paper-record-meta {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.sd-paper-record-meta .sd-res-name {
+  white-space: normal;
+}
+
+.sd-paper-record-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 13px;
+  padding-top: 12px;
+  border-top: 1px solid var(--sd-border);
+}
+
+.sd-paper-open {
+  min-width: 0;
+  padding: 10px;
+}
+
+.sd-paper-open .sd-res-name,
+.sd-paper-open .sd-res-desc {
+  white-space: normal;
+}
+
+.sd-paper-open:hover {
+  border-color: var(--sd-accent-strong);
+}
+
+@media (max-width: 900px) {
+  .sd-papers-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sd-papers-clear {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 560px) {
+  .sd-papers-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sd-paper-record-actions {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

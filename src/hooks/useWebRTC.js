@@ -4,23 +4,6 @@ import { Room, RoomEvent, Track } from 'livekit-client';
 
 const isDead = (pc) => !pc || pc.connectionState === 'closed' || pc.connectionState === 'failed';
 
-const buildIceServers = () => {
-  const servers = [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-    { urls: 'stun:stun2.l.google.com:19302' }
-  ];
-  const turnUrl = process.env.REACT_APP_TURN_URL;
-  if (turnUrl) {
-    servers.push({
-      urls: turnUrl.split(',').map((u) => u.trim()).filter(Boolean),
-      username: process.env.REACT_APP_TURN_USERNAME || '',
-      credential: process.env.REACT_APP_TURN_CREDENTIAL || ''
-    });
-  }
-  return servers;
-};
-
 const MIC_WAIT_MS = 8000;
 const OFFER_RETRY_MS = 15000;
 const MAX_OFFER_RETRIES = 5;
@@ -42,6 +25,11 @@ const useWebRTC = (sessionId, role, userId, sessionMode = 'one_on_one') => {
   const lkAudioElsRef = useRef([]);
 
   // ============================================================
+  // SHARED WHITEBOARD STATE (used by BOTH modes)
+  // ============================================================
+  const whiteboardWsRef = useRef(null);
+
+  // ============================================================
   // MESH STATE
   // ============================================================
   const [ws, setWs] = useState(null);
@@ -56,8 +44,6 @@ const useWebRTC = (sessionId, role, userId, sessionMode = 'one_on_one') => {
   const peerConnections = useRef({});
   const localStream = useRef(null);
   const remoteStreams = useRef({});
-  const reconnectAttempts = useRef(0);
-  const maxReconnectAttempts = 5;
   const audioElements = useRef({});
   const socketRef = useRef(null);
   const pendingCandidates = useRef({});
@@ -71,6 +57,8 @@ const useWebRTC = (sessionId, role, userId, sessionMode = 'one_on_one') => {
   const makeOfferRef = useRef(null);
   const handlersRef = useRef({});
   const manualClose = useRef(false);
+  const reconnectAttempts = useRef(0);
+  const maxReconnectAttempts = 5;
 
   participantsRef.current = participants;
 
@@ -79,7 +67,126 @@ const useWebRTC = (sessionId, role, userId, sessionMode = 'one_on_one') => {
     (process.env.REACT_APP_API_URL?.replace('http', 'ws') || 'ws://localhost:3000');
 
   // ============================================================
-  // CLASSROOM EFFECT (LiveKit) - runs only when sessionMode === 'classroom'
+  // SHARED: Whiteboard WS connection (runs in BOTH modes)
+  // ============================================================
+  useEffect(() => {
+    if (!sessionId || !userId || !role) return undefined;
+
+    let cancelled = false;
+    let socket = null;
+
+    const connect = () => {
+      const encodedUserId = encodeURIComponent(userId);
+      const encodedRole = encodeURIComponent(role);
+      const encodedRoomId = encodeURIComponent(sessionId);
+      const wsUrl = `${WS_URL}/webrtc?userId=${encodedUserId}&roomId=${encodedRoomId}&role=${encodedRole}`;
+
+      socket = new WebSocket(wsUrl);
+      whiteboardWsRef.current = socket;
+
+      socket.onopen = () => {
+        if (cancelled) return;
+        // Tutor sends "request-offer" to kick off mesh (only relevant for 1-on-1)
+        if (role === 'tutor' && sessionMode !== 'classroom') {
+          window.dispatchEvent(new CustomEvent('wb-ws-open'));
+        }
+      };
+
+      socket.onmessage = (event) => {
+        if (cancelled) return;
+        try {
+          const data = JSON.parse(event.data);
+
+          // Forward all whiteboard/chat/collab messages as window events
+          switch (data.type) {
+            case 'whiteboard-update':
+              window.dispatchEvent(new CustomEvent('whiteboard-update', {
+                detail: {
+                  action: data.action || 'sync',
+                  data: Array.isArray(data.data) ? data.data : [],
+                  pathCount: data.pathCount,
+                  timestamp: data.timestamp
+                }
+              }));
+              break;
+            case 'whiteboard-sync':
+              window.dispatchEvent(new CustomEvent('whiteboard-sync', {
+                detail: { data: Array.isArray(data.data) ? data.data : [], timestamp: data.timestamp }
+              }));
+              break;
+            case 'whiteboard-clear':
+              window.dispatchEvent(new CustomEvent('clear-whiteboard'));
+              break;
+            case 'chat-message':
+              window.dispatchEvent(new CustomEvent('chat-message', { detail: data }));
+              break;
+            case 'chat-history':
+              window.dispatchEvent(new CustomEvent('chat-history', { detail: data.messages }));
+              break;
+            case 'typing-start':
+              window.dispatchEvent(new CustomEvent('typing-start', { detail: data }));
+              break;
+            case 'typing-stop':
+              window.dispatchEvent(new CustomEvent('typing-stop'));
+              break;
+            case 'hand-raise':
+              window.dispatchEvent(new CustomEvent('hand-raise', { detail: data }));
+              break;
+            case 'participants-update':
+              setParticipants(data.participants || []);
+              break;
+            default:
+              // mesh-only messages (offer/answer/ice) are handled in mesh effect
+              break;
+          }
+        } catch (err) {
+          console.error('Whiteboard WS parse error:', err);
+        }
+      };
+
+      socket.onclose = () => {
+        if (cancelled || manualClose.current) return;
+        if (sessionMode !== 'classroom') {
+          if (reconnectAttempts.current < maxReconnectAttempts) {
+            reconnectAttempts.current++;
+            const delay = 2000 * reconnectAttempts.current;
+            setTimeout(() => {
+              if (!cancelled && !manualClose.current) connect();
+            }, delay);
+          }
+        }
+      };
+
+      socket.onerror = () => {
+        console.error('Whiteboard WS error');
+      };
+    };
+
+    connect();
+
+    return () => {
+      cancelled = true;
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        try { socket.send(JSON.stringify({ type: 'leave-room' })); socket.close(1000, 'unmount'); } catch (e) {}
+      }
+      whiteboardWsRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId, userId, role, WS_URL]);
+
+  // ============================================================
+  // Shared: send over whiteboard WS
+  // ============================================================
+  const wbSend = useCallback((obj) => {
+    const socket = whiteboardWsRef.current;
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      try { socket.send(JSON.stringify(obj)); return true; } catch (e) {}
+    }
+    return false;
+  }, []);
+
+  // ============================================================
+  // CLASSROOM EFFECT (LiveKit)
   // ============================================================
   useEffect(() => {
     if (sessionMode !== 'classroom') return undefined;
@@ -94,7 +201,6 @@ const useWebRTC = (sessionId, role, userId, sessionMode = 'one_on_one') => {
         setLkError(null);
         setLkClassroomFull(false);
 
-        // 1. Fetch the token from our backend
         const tokenRes = await fetch(`${API_BASE}/livekit/token/${sessionId}`, {
           method: 'POST',
           headers: {
@@ -116,11 +222,6 @@ const useWebRTC = (sessionId, role, userId, sessionMode = 'one_on_one') => {
           setLkConnectionStatus('disconnected');
           return;
         }
-        if (tokenRes.status === 410) {
-          setLkError('This session has ended.');
-          setLkConnectionStatus('disconnected');
-          return;
-        }
         if (!tokenRes.ok || !tokenJson.success) {
           setLkError(tokenJson.error || tokenJson.message || 'Could not get a classroom token.');
           setLkConnectionStatus('disconnected');
@@ -129,14 +230,9 @@ const useWebRTC = (sessionId, role, userId, sessionMode = 'one_on_one') => {
 
         if (cancelled) return;
 
-        // 2. Create the LiveKit room
-        room = new Room({
-          adaptiveStream: true,
-          dynacast: true
-        });
+        room = new Room({ adaptiveStream: true, dynacast: true });
         lkRoomRef.current = room;
 
-        // 3. Participant sync helper
         const sync = () => {
           if (!room) return;
           const all = [room.localParticipant, ...Array.from(room.remoteParticipants.values())];
@@ -151,7 +247,6 @@ const useWebRTC = (sessionId, role, userId, sessionMode = 'one_on_one') => {
           );
         };
 
-        // 4. Wire up events
         room
           .on(RoomEvent.ParticipantConnected, sync)
           .on(RoomEvent.ParticipantDisconnected, sync)
@@ -160,7 +255,6 @@ const useWebRTC = (sessionId, role, userId, sessionMode = 'one_on_one') => {
           .on(RoomEvent.LocalTrackPublished, sync)
           .on(RoomEvent.LocalTrackUnpublished, sync)
           .on(RoomEvent.TrackSubscribed, (track) => {
-            // Attach remote audio to DOM so we can hear it
             if (track.kind === Track.Kind.Audio) {
               const el = track.attach();
               el.autoplay = true;
@@ -182,18 +276,13 @@ const useWebRTC = (sessionId, role, userId, sessionMode = 'one_on_one') => {
             setLkConnectionStatus('disconnected');
           });
 
-        // 5. Connect to LiveKit
         await room.connect(tokenJson.serverUrl, tokenJson.token);
-        if (cancelled) {
-          room.disconnect();
-          return;
-        }
+        if (cancelled) { room.disconnect(); return; }
 
         setLkRoom(room);
         setLkConnected(true);
         setLkConnectionStatus('connected');
 
-        // 6. Tutor publishes mic immediately. Students stay muted (canPublish: false in token).
         if (role === 'tutor') {
           try {
             await room.localParticipant.setMicrophoneEnabled(true);
@@ -203,7 +292,6 @@ const useWebRTC = (sessionId, role, userId, sessionMode = 'one_on_one') => {
           }
         }
 
-        // 7. Sync participants
         sync();
       } catch (err) {
         console.error('LiveKit connect error:', err);
@@ -216,9 +304,7 @@ const useWebRTC = (sessionId, role, userId, sessionMode = 'one_on_one') => {
 
     return () => {
       cancelled = true;
-      if (room) {
-        try { room.disconnect(); } catch (e) {}
-      }
+      if (room) { try { room.disconnect(); } catch (e) {} }
       lkRoomRef.current = null;
       lkAudioElsRef.current.forEach((el) => { try { el.remove(); } catch (e) {} });
       lkAudioElsRef.current = [];
@@ -226,7 +312,9 @@ const useWebRTC = (sessionId, role, userId, sessionMode = 'one_on_one') => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionMode, sessionId, userId, role]);
 
+  // ============================================================
   // Classroom controls
+  // ============================================================
   const lkToggleAudio = useCallback(async () => {
     if (!lkRoomRef.current?.localParticipant) return;
     try {
@@ -247,7 +335,7 @@ const useWebRTC = (sessionId, role, userId, sessionMode = 'one_on_one') => {
   }, []);
 
   // ============================================================
-  // CLASSROOM RETURN (early return — mesh code below is never reached in classroom mode)
+  // CLASSROOM RETURN
   // ============================================================
   if (sessionMode === 'classroom') {
     return {
@@ -262,11 +350,26 @@ const useWebRTC = (sessionId, role, userId, sessionMode = 'one_on_one') => {
       enableAudio: () => {},
       toggleAudio: lkToggleAudio,
       leaveSession: lkLeaveSession,
-      broadcastWhiteboardUpdate: () => {},
-      clearWhiteboard: () => {},
-      sendChatMessage: () => {},
-      raiseHand: () => {},
-      sendTyping: () => {},
+      // 🔥 Whiteboard + chat now actually send over the shared WS
+      broadcastWhiteboardUpdate: (action, data) => {
+        wbSend({
+          type: 'whiteboard-update',
+          action: action || 'draw',
+          data: Array.isArray(data) ? data : [],
+          timestamp: Date.now()
+        });
+      },
+      clearWhiteboard: () => wbSend({ type: 'whiteboard-clear' }),
+      sendChatMessage: (message, name) => {
+        wbSend({
+          type: 'chat-message',
+          message,
+          name: name || 'You',
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        });
+      },
+      raiseHand: (raised) => wbSend({ type: 'hand-raise', raised }),
+      sendTyping: (isTyping) => wbSend({ type: isTyping ? 'typing-start' : 'typing-stop' }),
       ws: null,
       mode: 'classroom',
       livekitRoom: lkRoom
@@ -274,16 +377,9 @@ const useWebRTC = (sessionId, role, userId, sessionMode = 'one_on_one') => {
   }
 
   // ============================================================
-  // MESH PATH — completely untouched from original
+  // MESH PATH — unchanged (audio/video via WebRTC, whiteboard via same WS)
   // ============================================================
-  const send = useCallback((obj) => {
-    const socket = socketRef.current;
-    if (socket && socket.readyState === WebSocket.OPEN) {
-      socket.send(JSON.stringify(obj));
-      return true;
-    }
-    return false;
-  }, []);
+  const send = wbSend;
 
   const initializeAudio = useCallback(() => {
     if (micPromise.current) return micPromise.current;
@@ -331,6 +427,7 @@ const useWebRTC = (sessionId, role, userId, sessionMode = 'one_on_one') => {
     return () => events.forEach((e) => document.removeEventListener(e, unlock));
   }, [audioBlocked, enableAudio]);
 
+  // Mesh: peer connections, offers, ICE, etc.
   const closePC = useCallback((id) => {
     clearTimeout(retryTimers.current[id]);
     delete retryTimers.current[id];
@@ -399,29 +496,22 @@ const useWebRTC = (sessionId, role, userId, sessionMode = 'one_on_one') => {
 
     const build = async () => {
       await Promise.race([initializeAudio(), new Promise((r) => setTimeout(r, MIC_WAIT_MS))]);
-      const pc = new RTCPeerConnection({ iceServers: buildIceServers() });
+      const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
       const tracks = localStream.current ? localStream.current.getAudioTracks() : [];
-      if (tracks.length) {
-        tracks.forEach((track) => pc.addTrack(track, localStream.current));
-      } else {
-        pc.addTransceiver('audio', { direction: 'recvonly' });
-      }
+      if (tracks.length) tracks.forEach((track) => pc.addTrack(track, localStream.current));
+      else pc.addTransceiver('audio', { direction: 'recvonly' });
+
       pc.onconnectionstatechange = () => {
         const state = pc.connectionState;
         if (state === 'connected') {
           setConnectionStatus('connected');
           clearTimeout(retryTimers.current[targetUserId]);
           retryCount.current[targetUserId] = 0;
-        } else if (state === 'failed') {
-          setConnectionStatus('connecting');
-          scheduleRetry(targetUserId, pc, 500);
-        } else if (state === 'disconnected') {
-          setConnectionStatus('connecting');
-          scheduleRetry(targetUserId, pc, 5000);
-        } else {
-          setConnectionStatus('connecting');
-        }
+        } else if (state === 'failed') { setConnectionStatus('connecting'); scheduleRetry(targetUserId, pc, 500); }
+        else if (state === 'disconnected') { setConnectionStatus('connecting'); scheduleRetry(targetUserId, pc, 5000); }
+        else { setConnectionStatus('connecting'); }
       };
+
       pc.ontrack = (event) => {
         if (localStream.current && localStream.current.getTracks().some((t) => t.id === event.track.id)) return;
         const stream = (event.streams && event.streams[0]) || new MediaStream([event.track]);
@@ -437,11 +527,13 @@ const useWebRTC = (sessionId, role, userId, sessionMode = 'one_on_one') => {
         tryPlay(audio);
         window.dispatchEvent(new CustomEvent('remote-audio', { detail: { userId: targetUserId, stream } }));
       };
+
       pc.onicecandidate = (event) => {
         if (event.candidate) {
-          send({ type: 'ice-candidate', targetUserId, candidate: event.candidate, roomId: sessionId });
+          wbSend({ type: 'ice-candidate', targetUserId, candidate: event.candidate, roomId: sessionId });
         }
       };
+
       const stale = peerConnections.current[targetUserId];
       if (stale && stale !== pc) closePC(targetUserId);
       peerConnections.current[targetUserId] = pc;
@@ -453,14 +545,12 @@ const useWebRTC = (sessionId, role, userId, sessionMode = 'one_on_one') => {
     });
     pcPromises.current[targetUserId] = promise;
     return promise;
-  }, [sessionId, initializeAudio, tryPlay, closePC, scheduleRetry, send]);
+  }, [sessionId, initializeAudio, tryPlay, closePC, scheduleRetry, wbSend]);
 
   const flushCandidates = useCallback(async (id, pc) => {
     const queued = pendingCandidates.current[id] || [];
     pendingCandidates.current[id] = [];
-    for (const c of queued) {
-      try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch (e) {}
-    }
+    for (const c of queued) { try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch (e) {} }
   }, []);
 
   const handleOffer = useCallback(async (data) => {
@@ -471,11 +561,9 @@ const useWebRTC = (sessionId, role, userId, sessionMode = 'one_on_one') => {
       await flushCandidates(fromUserId, pc);
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
-      send({ type: 'answer', targetUserId: fromUserId, answer: pc.localDescription, roomId: sessionId });
-    } catch (err) {
-      console.error('Error handling offer:', err);
-    }
-  }, [createPeerConnection, flushCandidates, send, sessionId]);
+      wbSend({ type: 'answer', targetUserId: fromUserId, answer: pc.localDescription, roomId: sessionId });
+    } catch (err) { console.error('Error handling offer:', err); }
+  }, [createPeerConnection, flushCandidates, wbSend, sessionId]);
 
   const handleAnswer = useCallback(async (data) => {
     const { fromUserId, answer } = data;
@@ -484,9 +572,7 @@ const useWebRTC = (sessionId, role, userId, sessionMode = 'one_on_one') => {
       if (!pc || pc.signalingState !== 'have-local-offer') return;
       await pc.setRemoteDescription(new RTCSessionDescription(answer));
       await flushCandidates(fromUserId, pc);
-    } catch (err) {
-      console.error('Error handling answer:', err);
-    }
+    } catch (err) { console.error('Error handling answer:', err); }
   }, [flushCandidates]);
 
   const handleIceCandidate = useCallback(async (data) => {
@@ -499,9 +585,7 @@ const useWebRTC = (sessionId, role, userId, sessionMode = 'one_on_one') => {
         if (!pendingCandidates.current[fromUserId]) pendingCandidates.current[fromUserId] = [];
         pendingCandidates.current[fromUserId].push(candidate);
       }
-    } catch (err) {
-      console.error('Error handling ICE:', err);
-    }
+    } catch (err) { console.error('Error handling ICE:', err); }
   }, []);
 
   const makeOffer = useCallback(async (targetUserId) => {
@@ -514,161 +598,69 @@ const useWebRTC = (sessionId, role, userId, sessionMode = 'one_on_one') => {
       const pc = await createPeerConnection(targetUserId, { fresh: true });
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      send({ type: 'offer', targetUserId, offer: pc.localDescription, roomId: sessionId });
+      wbSend({ type: 'offer', targetUserId, offer: pc.localDescription, roomId: sessionId });
       scheduleRetry(targetUserId, pc, OFFER_RETRY_MS);
-    } catch (err) {
-      console.error('Offer creation failed:', err);
-    } finally {
-      offering.current[targetUserId] = false;
-    }
-  }, [createPeerConnection, scheduleRetry, send, sessionId]);
+    } catch (err) { console.error('Offer creation failed:', err); }
+    finally { offering.current[targetUserId] = false; }
+  }, [createPeerConnection, scheduleRetry, wbSend, sessionId]);
 
   makeOfferRef.current = makeOffer;
   handlersRef.current = { handleOffer, handleAnswer, handleIceCandidate };
 
-  const handleWebSocketMessage = useCallback((data) => {
-    switch (data.type) {
-      case 'room-joined':
-        setParticipants(data.participants || []);
-        break;
-      case 'participants-update':
-        setParticipants(data.participants || []);
-        break;
-      case 'tutor-joined':
-        setTutorJoined(true);
-        window.dispatchEvent(new CustomEvent('tutor-joined', { detail: { tutorId: data.tutorId, name: data.name } }));
-        break;
-      case 'student-joined':
-        window.dispatchEvent(new CustomEvent('student-joined', { detail: data }));
-        break;
-      case 'tutor-left':
-        setTutorJoined(false);
-        window.dispatchEvent(new CustomEvent('tutor-left'));
-        break;
-      case 'student-left':
-        window.dispatchEvent(new CustomEvent('student-left', { detail: data }));
-        break;
-      case 'offer':
-        if (data.fromUserId === userId) break;
-        handlersRef.current.handleOffer(data);
-        break;
-      case 'answer':
-        if (data.fromUserId === userId) break;
-        handlersRef.current.handleAnswer(data);
-        break;
-      case 'ice-candidate':
-        if (data.fromUserId === userId) break;
-        handlersRef.current.handleIceCandidate(data);
-        break;
-      case 'whiteboard-update':
-        window.dispatchEvent(new CustomEvent('whiteboard-update', {
-          detail: { action: data.action || 'sync', data: Array.isArray(data.data) ? data.data : [], pathCount: data.pathCount, timestamp: data.timestamp }
-        }));
-        break;
-      case 'whiteboard-sync':
-        window.dispatchEvent(new CustomEvent('whiteboard-sync', {
-          detail: { data: Array.isArray(data.data) ? data.data : [], timestamp: data.timestamp }
-        }));
-        break;
-      case 'whiteboard-clear':
-        window.dispatchEvent(new CustomEvent('clear-whiteboard'));
-        break;
-      case 'chat-message':
-        window.dispatchEvent(new CustomEvent('chat-message', { detail: data }));
-        break;
-      case 'chat-history':
-        window.dispatchEvent(new CustomEvent('chat-history', { detail: data.messages }));
-        break;
-      case 'typing-start':
-        window.dispatchEvent(new CustomEvent('typing-start', { detail: data }));
-        break;
-      case 'typing-stop':
-        window.dispatchEvent(new CustomEvent('typing-stop'));
-        break;
-      case 'hand-raise':
-        window.dispatchEvent(new CustomEvent('hand-raise', { detail: data }));
-        break;
-      case 'audio-toggle':
-        setParticipants(prev => prev.map(p => p.userId === data.userId ? { ...p, audioEnabled: data.enabled } : p));
-        break;
-      case 'session-ended':
-        window.dispatchEvent(new CustomEvent('session-ended'));
-        break;
-      case 'error':
-        setError(data.message);
-        break;
-      default:
-        break;
-    }
-  }, [userId]);
+  // Mesh-only: WS messages for offer/answer/ice + participant updates
+  useEffect(() => {
+    if (sessionMode === 'classroom') return undefined;
+    // Reattach to socket (the shared effect already opened it)
+    const socket = whiteboardWsRef.current;
+    if (!socket) return undefined;
 
-  const connectWebSocket = useCallback(() => {
-    const encodedUserId = encodeURIComponent(userId || 'unknown');
-    const encodedRole = encodeURIComponent(role || 'student');
-    const encodedRoomId = encodeURIComponent(sessionId || 'default');
-    const wsUrl = `${WS_URL}/webrtc?userId=${encodedUserId}&roomId=${encodedRoomId}&role=${encodedRole}`;
-    const socket = new WebSocket(wsUrl);
-    socketRef.current = socket;
-
-    socket.onopen = () => {
-      setIsConnected(true);
-      setConnectionStatus('connected');
-      setError(null);
-      reconnectAttempts.current = 0;
-      initializeAudio();
-    };
-
-    socket.onmessage = (event) => {
+    const onMessage = (event) => {
       try {
         const data = JSON.parse(event.data);
-        handleWebSocketMessage(data);
-      } catch (err) {
-        console.error('Failed to parse WS message:', err);
-      }
+        switch (data.type) {
+          case 'room-joined':
+          case 'participants-update':
+            setParticipants(data.participants || []);
+            break;
+          case 'tutor-joined':
+            setTutorJoined(true);
+            break;
+          case 'tutor-left':
+            setTutorJoined(false);
+            break;
+          case 'offer':
+            if (data.fromUserId === userId) break;
+            handlersRef.current.handleOffer(data);
+            break;
+          case 'answer':
+            if (data.fromUserId === userId) break;
+            handlersRef.current.handleAnswer(data);
+            break;
+          case 'ice-candidate':
+            if (data.fromUserId === userId) break;
+            handlersRef.current.handleIceCandidate(data);
+            break;
+          case 'audio-toggle':
+            setParticipants(prev => prev.map(p => p.userId === data.userId ? { ...p, audioEnabled: data.enabled } : p));
+            break;
+          default:
+            break;
+        }
+        setIsConnected(true);
+        setConnectionStatus('connected');
+      } catch (err) { console.error('Mesh WS parse error:', err); }
     };
 
-    socket.onclose = (event) => {
-      setIsConnected(false);
-      setConnectionStatus('disconnected');
-      if (manualClose.current) return;
-      if (event.code !== 1000 && reconnectAttempts.current < maxReconnectAttempts) {
-        reconnectAttempts.current++;
-        const delay = 2000 * reconnectAttempts.current;
-        setTimeout(() => {
-          if (!manualClose.current) connectWebSocket();
-        }, delay);
-      } else if (reconnectAttempts.current >= maxReconnectAttempts) {
-        setError('Failed to connect to WebRTC server');
-      }
-    };
-
-    socket.onerror = () => {
-      setError('WebSocket connection error');
-    };
-
-    setWs(socket);
-    return socket;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [WS_URL, userId, sessionId, role, handleWebSocketMessage, initializeAudio]);
-
-  useEffect(() => {
-    if (!sessionId || !userId) return undefined;
-    manualClose.current = false;
+    socket.addEventListener('message', onMessage);
     initializeAudio();
-    const socket = connectWebSocket();
+    setIsConnected(true);
+    setConnectionStatus('connected');
 
     return () => {
-      manualClose.current = true;
-      try {
-        if (socket && socket.readyState === WebSocket.OPEN) {
-          socket.send(JSON.stringify({ type: 'leave-room' }));
-          socket.close(1000, 'component-unmount');
-        }
-      } catch (e) {}
-      teardownAll();
+      socket.removeEventListener('message', onMessage);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId, userId, role]);
+  }, [sessionMode, sessionId, userId, role]);
 
   useEffect(() => {
     const present = new Set((participants || []).map((p) => p.userId));
@@ -692,35 +684,36 @@ const useWebRTC = (sessionId, role, userId, sessionMode = 'one_on_one') => {
     if (localStream.current) {
       localStream.current.getTracks().forEach(track => { track.enabled = !isAudioEnabled; });
       setIsAudioEnabled(!isAudioEnabled);
-      send({ type: 'audio-toggle', enabled: !isAudioEnabled });
-    } else {
-      setError('No microphone to toggle');
-    }
-  }, [isAudioEnabled, send]);
+      wbSend({ type: 'audio-toggle', enabled: !isAudioEnabled });
+    } else setError('No microphone to toggle');
+  }, [isAudioEnabled, wbSend]);
 
   const broadcastWhiteboardUpdate = useCallback((action, data) => {
-    send({ type: 'whiteboard-update', action: action || 'draw', data: Array.isArray(data) ? data : [], timestamp: Date.now() });
-  }, [send]);
+    wbSend({
+      type: 'whiteboard-update',
+      action: action || 'draw',
+      data: Array.isArray(data) ? data : [],
+      timestamp: Date.now()
+    });
+  }, [wbSend]);
 
-  const clearWhiteboard = useCallback(() => {
-    send({ type: 'whiteboard-clear' });
-  }, [send]);
+  const clearWhiteboard = useCallback(() => wbSend({ type: 'whiteboard-clear' }), [wbSend]);
 
   const sendChatMessage = useCallback((message, name) => {
-    send({ type: 'chat-message', message, name: name || 'You', time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
-  }, [send]);
+    wbSend({
+      type: 'chat-message',
+      message,
+      name: name || 'You',
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    });
+  }, [wbSend]);
 
-  const raiseHand = useCallback((raised) => {
-    send({ type: 'hand-raise', raised });
-  }, [send]);
-
-  const sendTyping = useCallback((isTyping) => {
-    send({ type: isTyping ? 'typing-start' : 'typing-stop' });
-  }, [send]);
+  const raiseHand = useCallback((raised) => wbSend({ type: 'hand-raise', raised }), [wbSend]);
+  const sendTyping = useCallback((isTyping) => wbSend({ type: isTyping ? 'typing-start' : 'typing-stop' }), [wbSend]);
 
   const leaveSession = useCallback(() => {
     manualClose.current = true;
-    const socket = socketRef.current;
+    const socket = whiteboardWsRef.current;
     if (socket && socket.readyState === WebSocket.OPEN) {
       socket.send(JSON.stringify({ type: 'leave-room' }));
       socket.close(1000, 'user-left');

@@ -4,7 +4,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useHomeData } from '../hooks/useHomeData';
 import { authService } from '../services/authService';
 import { useSound } from '../context/SoundContext';
-import { Calendar, Clock, Users, CheckCircle } from 'lucide-react'; // Added icons
+import { Calendar, Clock, Users, CheckCircle, Video } from 'lucide-react';
 import './SubjectDetail.css';
 
 import { API_BASE_URL } from '../services/api';
@@ -52,7 +52,7 @@ const SubjectDetail = () => {
   const [papersYear, setPapersYear] = useState('all');
   const [papersSession, setPapersSession] = useState('all');
 
-  // ===== CLASSROOMS STATE (NEW) =====
+  // ===== CLASSROOMS STATE =====
   const [classrooms, setClassrooms] = useState([]);
   const [classroomsLoading, setClassroomsLoading] = useState(false);
   const [bookingId, setBookingId] = useState(null);
@@ -179,7 +179,7 @@ const SubjectDetail = () => {
     return () => { cancelled = true; };
   }, [subject?.id, data?.papers, papersReload]);
 
-  // ===== FETCH CLASSROOMS (NEW) =====
+  // ===== FETCH CLASSROOMS =====
   useEffect(() => {
     if (!subject?.id) return undefined;
     let cancelled = false;
@@ -345,7 +345,6 @@ const SubjectDetail = () => {
 
   const handleTabSwitch = (tabId) => { if (activeTab !== tabId) { playTabSwitch(); setActiveTab(tabId); } };
 
-  // ===== TABS (Added Classrooms) =====
   const tabs = [
     { id: 'overview', label: '📋 Overview' },
     { id: 'topics', label: '📚 Topics & Content' },
@@ -659,7 +658,6 @@ const SubjectDetail = () => {
                 </div>
               )}
 
-              {/* ===== NEW LIVE CLASSES TAB ===== */}
               {activeTab === 'classrooms' && (
                 <div className="sd-classrooms-panel">
                   <div className="sd-panel-heading">
@@ -702,9 +700,51 @@ const SubjectDetail = () => {
                             
                             <div className="sd-classroom-action">
                               {isBooked ? (
-                                <span className="sd-classroom-booked">
-                                  <CheckCircle size={16} /> Seat Secured
-                                </span>
+                                <div className="sd-classroom-joined-actions">
+                                  {(() => {
+                                    const now = new Date();
+                                    const fifteenMinsBefore = new Date(start.getTime() - 15 * 60000);
+                                    
+                                    const isLive = now >= start && now <= end;
+                                    const canJoin = now >= fifteenMinsBefore && now <= end;
+                                    const isPast = now > end;
+
+                                    if (isLive || canJoin) {
+                                      return (
+                                        <button
+                                          type="button"
+                                          className="sd-classroom-book-btn"
+                                          style={{ background: '#10b981', color: '#fff' }}
+                                          onClick={() => {
+                                            navigate(`/session/${c.id}`, { 
+                                              state: { 
+                                                sessionMode: 'classroom', 
+                                                tutor: c.users,
+                                                session: c 
+                                              } 
+                                            });
+                                          }}
+                                        >
+                                          <Video size={16} style={{ marginRight: '8px' }} /> Join Classroom
+                                        </button>
+                                      );
+                                    }
+
+                                    if (isPast) {
+                                      return (
+                                        <span className="sd-classroom-booked" style={{ color: '#64748b' }}>
+                                          Class Ended
+                                        </span>
+                                      );
+                                    }
+
+                                    return (
+                                      <span className="sd-classroom-booked" style={{ color: '#fbbf24' }}>
+                                        Starts at {start.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                      </span>
+                                    );
+                                  })()}
+                                </div>
                               ) : (
                                 <button
                                   type="button"

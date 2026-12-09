@@ -111,6 +111,29 @@
   background: rgba(255, 255, 255, 0.1);
 }
 
+/* ✅ CLASSROOM: Schedule button */
+.btn-classroom-schedule {
+  padding: 8px 20px;
+  background: linear-gradient(135deg, #7c3aed, #a78bfa);
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.3s ease;
+  box-shadow: 0 2px 10px rgba(124, 58, 237, 0.3);
+}
+
+.btn-classroom-schedule:hover {
+  background: linear-gradient(135deg, #6d28d9, #8b5cf6);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(124, 58, 237, 0.4);
+}
+
 /* ===== STATS ===== */
 .tutor-stats {
   display: grid;
@@ -1069,6 +1092,44 @@
     justify-content: center;
   }
 }
+
+/* ============================================
+   ✅ CLASSROOM STYLES
+   ============================================ */
+.btn-classroom-schedule {
+  padding: 8px 20px;
+  background: linear-gradient(135deg, #7c3aed, #a78bfa);
+  color: #ffffff !important;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.3s ease;
+  box-shadow: 0 2px 10px rgba(124, 58, 237, 0.3);
+}
+
+.btn-classroom-schedule:hover {
+  background: linear-gradient(135deg, #6d28d9, #8b5cf6);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(124, 58, 237, 0.4);
+}
+
+[data-theme="light"] .btn-classroom-schedule {
+  background: linear-gradient(135deg, #7c3aed, #a78bfa);
+  color: #ffffff;
+}
+
+@media (max-width: 480px) {
+  .btn-classroom-schedule {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
 /* ============================================
    ✅ CUSTOM MODAL SYSTEM
    ============================================ */
@@ -1105,7 +1166,7 @@
 
 .custom-modal-icon.success { color: #10b981; }
 .custom-modal-icon.error { color: #ef4444; }
-.custom-modal-icon.confirm { color: #818cf8; } /* 👈 CHANGED FROM YELLOW TO BRAND INDIGO */
+.custom-modal-icon.confirm { color: #818cf8; }
 
 .custom-modal-title {
   font-size: 22px;

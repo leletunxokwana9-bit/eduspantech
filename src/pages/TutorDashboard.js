@@ -1,4 +1,4 @@
-// src/pages/TutorDashboard.js.
+// src/pages/TutorDashboard.js
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authService } from '../services/authService';
@@ -23,6 +23,7 @@ const TutorDashboard = () => {
   const [bookings, setBookings] = useState([]);
   const [students, setStudents] = useState({});
   const [viewMode, setViewMode] = useState('list');
+  const [classrooms, setClassrooms] = useState([]); // NEW: State for classrooms
   const [stats, setStats] = useState({
     totalSessions: 0,
     pending: 0,
@@ -36,7 +37,7 @@ const TutorDashboard = () => {
   // ✅ CUSTOM MODAL STATE
   const [modalConfig, setModalConfig] = useState({
     isOpen: false,
-    type: 'info',
+    type: 'info', // 'success', 'error', 'confirm'
     title: '',
     message: '',
     confirmText: 'Confirm',
@@ -242,6 +243,24 @@ const TutorDashboard = () => {
           students: uniqueStudents
         });
       }
+
+      // ============================================
+      // FETCH CLASSROOMS (NEW)
+      // ============================================
+      try {
+        const classRes = await fetch(`${API_BASE_URL}/classrooms`);
+        const classData = await classRes.json();
+        if (classData.success) {
+          // Filter to only show this tutor's classrooms
+          const myClasses = (classData.classrooms || []).filter(
+            c => String(c.tutor_id) === String(tutor?.id)
+          );
+          setClassrooms(myClasses);
+        }
+      } catch (classErr) {
+        console.error("Failed to load classrooms:", classErr);
+      }
+
     } catch (error) {
       console.error('Failed to fetch tutor data:', error);
     } finally {
@@ -727,12 +746,68 @@ const TutorDashboard = () => {
               >
                 All
               </button>
+              
+              {/* ✅ NEW: CLASSROOMS TAB */}
+              <button 
+                className={`tab-btn ${activeTab === 'classrooms' ? 'active' : ''}`}
+                onClick={() => setActiveTab('classrooms')}
+              >
+                🎥 My Classrooms {classrooms.length > 0 && <span className="badge" style={{ background: '#7c3aed' }}>{classrooms.length}</span>}
+              </button>
             </div>
           </div>
         </div>
 
         <div className="sessions-list">
-          {viewMode === 'calendar' ? (
+          {activeTab === 'classrooms' ? (
+            // ✅ NEW: CLASSROOMS VIEW
+            classrooms.length === 0 ? (
+              <div className="empty-sessions">
+                <Users size={48} className="empty-icon" />
+                <h3>No classrooms scheduled</h3>
+                <p>Click "Schedule a classroom" at the top to create your first live class.</p>
+              </div>
+            ) : (
+              classrooms.map((c) => (
+                <div key={c.id} className="session-card">
+                  <div className="session-card-header">
+                    <div className="session-student">
+                      <div className="student-avatar-initial" style={{ background: '#7c3aed' }}>
+                        <Video size={20} color="#fff" />
+                      </div>
+                      <div>
+                        <h4>{c.title}</h4>
+                        <p className="student-id">{c.subjects?.name || 'Classroom'}</p>
+                      </div>
+                    </div>
+                    <span className="session-status upcoming">
+                      {c.status === 'scheduled' ? 'Scheduled' : c.status}
+                    </span>
+                  </div>
+                  <div className="session-card-body">
+                    <div className="session-details">
+                      <div className="detail-item">
+                        <Calendar size={14} />
+                        <span>{new Date(c.scheduled_start).toLocaleString()}</span>
+                      </div>
+                      <div className="detail-item">
+                        <Users size={14} />
+                        <span>{c.seats_booked} / {c.capacity} seats booked</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="session-card-actions">
+                    <button 
+                      className="btn-start"
+                      onClick={() => navigate(`/tutor/classrooms/${c.id}`)}
+                    >
+                      <Play size={16} /> View Roster & Start
+                    </button>
+                  </div>
+                </div>
+              ))
+            )
+          ) : viewMode === 'calendar' ? (
             renderCalendarView()
           ) : (
             getFilteredBookings().length > 0 ? (

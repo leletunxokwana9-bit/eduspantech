@@ -23,7 +23,7 @@ const TutorDashboard = () => {
   const [bookings, setBookings] = useState([]);
   const [students, setStudents] = useState({});
   const [viewMode, setViewMode] = useState('list');
-  const [classrooms, setClassrooms] = useState([]); // NEW: State for classrooms
+  const [classrooms, setClassrooms] = useState([]); // State for classrooms
   const [stats, setStats] = useState({
     totalSessions: 0,
     pending: 0,
@@ -111,8 +111,14 @@ const TutorDashboard = () => {
 
   useEffect(() => {
     checkAuth();
-    fetchTutorData();
   }, []);
+
+  // Fetch data only when tutor is loaded to prevent undefined ID issues
+  useEffect(() => {
+    if (tutor?.id) {
+      fetchTutorData();
+    }
+  }, [tutor?.id]);
 
   const checkAuth = async () => {
     const token = localStorage.getItem('accessToken');
@@ -207,6 +213,7 @@ const TutorDashboard = () => {
       setLoading(true);
       const token = localStorage.getItem('accessToken');
       
+      // 1. Fetch 1-on-1 sessions
       const response = await fetch(`${API_BASE_URL}/sessions`, {
         headers: {
           'Authorization': `Bearer ${token}`
@@ -244,21 +251,17 @@ const TutorDashboard = () => {
         });
       }
 
-      // ============================================
-      // FETCH CLASSROOMS (NEW)
-      // ============================================
-      try {
-        const classRes = await fetch(`${API_BASE_URL}/classrooms`);
+      // 2. Fetch Classrooms (explicitly passing tutor_id)
+      if (tutor?.id) {
+        const classRes = await fetch(`${API_BASE_URL}/classrooms?tutor_id=${tutor.id}`, {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
         const classData = await classRes.json();
         if (classData.success) {
-          // Filter to only show this tutor's classrooms
-          const myClasses = (classData.classrooms || []).filter(
-            c => String(c.tutor_id) === String(tutor?.id)
-          );
-          setClassrooms(myClasses);
+          setClassrooms(classData.classrooms || []);
         }
-      } catch (classErr) {
-        console.error("Failed to load classrooms:", classErr);
       }
 
     } catch (error) {
@@ -630,8 +633,7 @@ const TutorDashboard = () => {
           <div className="tutor-header-actions">
             {/* ✅ CLASSROOM: Schedule a classroom */}
             <button
-              className="btn-secondary"
-              style={{ background: '#7c3aed', color: '#fff', border: 'none' }}
+              className="btn-classroom-schedule"
               onClick={() => navigate('/tutor/classrooms/new')}
               title="Schedule a 50-person classroom"
             >
@@ -768,44 +770,48 @@ const TutorDashboard = () => {
                 <p>Click "Schedule a classroom" at the top to create your first live class.</p>
               </div>
             ) : (
-              classrooms.map((c) => (
-                <div key={c.id} className="session-card">
-                  <div className="session-card-header">
-                    <div className="session-student">
-                      <div className="student-avatar-initial" style={{ background: '#7c3aed' }}>
-                        <Video size={20} color="#fff" />
+              classrooms.map((c) => {
+                const isPast = new Date(c.scheduled_end) < new Date();
+
+                return (
+                  <div key={c.id} className="session-card">
+                    <div className="session-card-header">
+                      <div className="session-student">
+                        <div className="student-avatar-initial" style={{ background: '#7c3aed', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <Video size={20} color="#fff" />
+                        </div>
+                        <div>
+                          <h4>{c.title}</h4>
+                          <p className="student-id">{c.subjects?.name || 'Classroom'}</p>
+                        </div>
                       </div>
-                      <div>
-                        <h4>{c.title}</h4>
-                        <p className="student-id">{c.subjects?.name || 'Classroom'}</p>
+                      <span className={`session-status ${isPast ? 'completed' : 'upcoming'}`}>
+                        {isPast ? 'Completed' : 'Upcoming'}
+                      </span>
+                    </div>
+                    <div className="session-card-body">
+                      <div className="session-details">
+                        <div className="detail-item">
+                          <Calendar size={14} />
+                          <span>{new Date(c.scheduled_start).toLocaleString()}</span>
+                        </div>
+                        <div className="detail-item">
+                          <Users size={14} />
+                          <span>{c.seats_booked} / {c.capacity} seats booked</span>
+                        </div>
                       </div>
                     </div>
-                    <span className="session-status upcoming">
-                      {c.status === 'scheduled' ? 'Scheduled' : c.status}
-                    </span>
-                  </div>
-                  <div className="session-card-body">
-                    <div className="session-details">
-                      <div className="detail-item">
-                        <Calendar size={14} />
-                        <span>{new Date(c.scheduled_start).toLocaleString()}</span>
-                      </div>
-                      <div className="detail-item">
-                        <Users size={14} />
-                        <span>{c.seats_booked} / {c.capacity} seats booked</span>
-                      </div>
+                    <div className="session-card-actions">
+                      <button 
+                        className="btn-start"
+                        onClick={() => navigate(`/tutor/classrooms/${c.id}`)}
+                      >
+                        <Play size={16} /> View Roster & Start
+                      </button>
                     </div>
                   </div>
-                  <div className="session-card-actions">
-                    <button 
-                      className="btn-start"
-                      onClick={() => navigate(`/tutor/classrooms/${c.id}`)}
-                    >
-                      <Play size={16} /> View Roster & Start
-                    </button>
-                  </div>
-                </div>
-              ))
+                );
+              })
             )
           ) : viewMode === 'calendar' ? (
             renderCalendarView()

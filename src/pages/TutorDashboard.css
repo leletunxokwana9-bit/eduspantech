@@ -578,8 +578,11 @@
   font-size: 13px;
   cursor: pointer;
   transition: all 0.3s ease;
+  
+  /* ✅ ADD THESE TWO LINES TO STOP THE STRETCHING */
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
-
 .btn-cancel:hover {
   background: rgba(239, 68, 68, 0.1);
 }

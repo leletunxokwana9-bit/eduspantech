@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Users, Calendar, Clock, Play, XCircle, Loader2 } from 'lucide-react';
 import { API_BASE_URL } from '../services/api';
+import { authService } from '../services/authService';
 import './TutorClassroomDetail.css';
 
 const TutorClassroomDetail = () => {
@@ -12,8 +13,14 @@ const TutorClassroomDetail = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [ending, setEnding] = useState(false);
+  const [tutorName, setTutorName] = useState('Tutor');
 
   useEffect(() => {
+    // Get the current tutor's name for the session state
+    authService.getCurrentUser().then(u => {
+      if (u?.name) setTutorName(u.name);
+    });
+
     const token = localStorage.getItem('accessToken');
     fetch(`${API_BASE_URL}/classrooms/${id}`, {
       headers: { Authorization: `Bearer ${token}` }
@@ -27,12 +34,14 @@ const TutorClassroomDetail = () => {
   const startSession = () => {
     const s = data?.session;
     if (!s) return;
-    const tutor = {
-      id: s.tutor_id,
-      name: s.users?.name || 'You'
-    };
+
+    // We pass sessionMode: 'classroom' to trigger LiveKit in TutorSession.js
     navigate(`/session/${id}`, {
-      state: { tutor, session: s, sessionMode: 'classroom' }
+      state: { 
+        tutor: { name: tutorName }, 
+        session: s, 
+        sessionMode: 'classroom' 
+      }
     });
   };
 
@@ -79,6 +88,7 @@ const TutorClassroomDetail = () => {
   const start = s?.scheduled_start ? new Date(s.scheduled_start) : new Date();
   const end = s?.scheduled_end ? new Date(s.scheduled_end) : new Date();
 
+  // Tutor can start 15 minutes before the class
   const canStart = Date.now() >= start.getTime() - 15 * 60 * 1000;
 
   return (

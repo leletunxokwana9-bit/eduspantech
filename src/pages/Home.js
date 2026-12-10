@@ -22,35 +22,30 @@ import {
   Phone,
   MapPin,
   ArrowRight,
-  ArrowUpRight,
   Plus,
   LogIn,
   LayoutDashboard,
-  Wallet,
   CalendarDays,
   User,
   UserCog,
-  Search,
   Compass,
   CheckCircle,
   Radio,
-  Key,
   TrendingUp,
   Library,
   BookMarked,
   Handshake,
 } from 'lucide-react';
 
-// Brand icons for footer (kept as PNGs — these are social logos, not UI icons)
 import facebookIcon from '../assets/social/facebook-round-color-icon.png';
 import xIcon from '../assets/social/x-social-media-black-icon.png';
 import linkedinIcon from '../assets/social/linkedin-app-icon.png';
 import instagramIcon from '../assets/social/ig-instagram-icon.png';
 import tiktokIcon from '../assets/social/tiktok-rounded-square-white-icon.png';
 
-// ============================================
-// MATHEMATICAL ORBIT COMPONENT
-// ============================================
+/* ============================================
+   MATHEMATICAL ORBIT
+   ============================================ */
 const MathematicalOrbit = () => {
   const [isHovered, setIsHovered] = useState(false);
   const mathSymbols = ['∫', 'π', '∑', 'θ', 'Δ', '∞', '√', '∂'];
@@ -66,9 +61,7 @@ const MathematicalOrbit = () => {
         <div className="orbit-depth-layer orbit-depth-mid"></div>
 
         <div className="core-math">
-          <div className="core-inner">
-            <span>∫</span>
-          </div>
+          <div className="core-inner"><span>∫</span></div>
           <div className="core-halo"></div>
           <div className="core-rings">
             <span className="core-ring core-ring-1"></span>
@@ -107,9 +100,9 @@ const MathematicalOrbit = () => {
   );
 };
 
-// ============================================
-// ENHANCED FOOTER COMPONENT
-// ============================================
+/* ============================================
+   ENHANCED FOOTER
+   ============================================ */
 const EnhancedFooter = ({ siteConfig }) => {
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
@@ -137,7 +130,6 @@ const EnhancedFooter = ({ siteConfig }) => {
 
   return (
     <footer className="footer-enhanced">
-      {/* ===== TOP BAR ===== */}
       <div className="footer-top-bar">
         <div className="container">
           <div className="top-bar-content">
@@ -163,13 +155,9 @@ const EnhancedFooter = ({ siteConfig }) => {
               </select>
               <span className="region-tag">
                 {selectedRegion === 'Global' ? (
-                  <>
-                    <Globe size={14} className="inline-icon" /> 9 Regions
-                  </>
+                  <><Globe size={14} className="inline-icon" /> 9 Regions</>
                 ) : (
-                  <>
-                    <Radio size={14} className="inline-icon" /> Live
-                  </>
+                  <><Radio size={14} className="inline-icon" /> Live</>
                 )}
               </span>
             </div>
@@ -177,11 +165,9 @@ const EnhancedFooter = ({ siteConfig }) => {
         </div>
       </div>
 
-      {/* ===== MAIN FOOTER GRID ===== */}
       <div className="footer-main">
         <div className="container">
           <div className="footer-grid">
-
             <div className="footer-col footer-brand-col">
               <div className="footer-brand">
                 <div className="brand-logo">
@@ -214,9 +200,7 @@ const EnhancedFooter = ({ siteConfig }) => {
               </div>
 
               <div className="footer-newsletter">
-                <h4>
-                  <BookOpen size={16} className="inline-icon" /> Get Weekly Learning Tips
-                </h4>
+                <h4><BookOpen size={16} className="inline-icon" /> Get Weekly Learning Tips</h4>
                 <p>Join 2,500+ students getting exam hacks and tutor updates</p>
                 <form className="newsletter-form" onSubmit={handleSubscribe}>
                   <div className="form-group">
@@ -239,9 +223,7 @@ const EnhancedFooter = ({ siteConfig }) => {
             </div>
 
             <div className="footer-col footer-specs">
-              <h4>
-                <Target size={16} className="inline-icon" /> Tutor Specialties
-              </h4>
+              <h4><Target size={16} className="inline-icon" /> Tutor Specialties</h4>
               <div className="specs-grid">
                 <span className="spec-tag"><GraduationCap size={13} /> Grade 8-9</span>
                 <span className="spec-tag"><BookOpen size={13} /> Grade 10-11</span>
@@ -259,9 +241,7 @@ const EnhancedFooter = ({ siteConfig }) => {
             </div>
 
             <div className="footer-col footer-sessions">
-              <h4>
-                <BookOpen size={16} className="inline-icon" /> What We Teach
-              </h4>
+              <h4><BookOpen size={16} className="inline-icon" /> What We Teach</h4>
               <div className="sessions-grid">
                 <div className="session-group">
                   <span className="session-label">Core Math:</span>
@@ -291,9 +271,7 @@ const EnhancedFooter = ({ siteConfig }) => {
             </div>
 
             <div className="footer-col footer-related">
-              <h4>
-                <Compass size={16} className="inline-icon" /> Related Subjects
-              </h4>
+              <h4><Compass size={16} className="inline-icon" /> Related Subjects</h4>
               <div className="related-grid">
                 {relatedSubjects.map((subject, idx) => (
                   <a key={idx} href={subject.url} className="related-tag">
@@ -304,7 +282,6 @@ const EnhancedFooter = ({ siteConfig }) => {
             </div>
           </div>
 
-          {/* ===== SOCIAL CONNECT ===== */}
           <div className="footer-social-section">
             <div className="social-grid">
               <a href={siteConfig.social_facebook} target="_blank" rel="noopener noreferrer" className="social-link" title="Facebook">
@@ -332,7 +309,6 @@ const EnhancedFooter = ({ siteConfig }) => {
         </div>
       </div>
 
-      {/* ===== CTA BANNER ===== */}
       <div className="footer-cta-banner">
         <div className="container">
           <div className="cta-banner-content">
@@ -347,22 +323,17 @@ const EnhancedFooter = ({ siteConfig }) => {
               <a href="/register" className="cta-btn-primary">
                 Start Free Trial <ArrowRight size={16} className="inline-icon" />
               </a>
-              <a href="/tutors" className="cta-btn-secondary">
-                Browse Tutors
-              </a>
+              <a href="/tutors" className="cta-btn-secondary">Browse Tutors</a>
             </div>
           </div>
         </div>
       </div>
 
-      {/* ===== BOTTOM BAR ===== */}
       <div className="footer-bottom">
         <div className="container">
           <div className="bottom-bar-content">
             <div className="bottom-bar-left">
-              <p className="copyright">
-                © {currentYear} {siteConfig.site_name || 'EduSpantech'}
-              </p>
+              <p className="copyright">© {currentYear} {siteConfig.site_name || 'EduSpantech'}</p>
               <p className="copyright-tagline">
                 {siteConfig.site_tagline || 'Education for the love of my life'}
               </p>
@@ -422,9 +393,9 @@ const EnhancedFooter = ({ siteConfig }) => {
   );
 };
 
-// ============================================
-// MAIN HOME COMPONENT
-// ============================================
+/* ============================================
+   MAIN HOME
+   ============================================ */
 function Home() {
   const navigate = useNavigate();
 
@@ -434,7 +405,6 @@ function Home() {
   const [failedFlags, setFailedFlags] = useState({});
   const [isTutor, setIsTutor] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
-
   const [homeHeroImage, setHomeHeroImage] = useState('');
 
   const [tutorStats, setTutorStats] = useState({
@@ -486,15 +456,9 @@ function Home() {
         const API_URL =
           process.env.REACT_APP_API_URL ||
           'https://eduspantech-backend.onrender.com/api';
-
         const response = await fetch(`${API_URL}/home-hero/active`);
-
-        if (!response.ok) {
-          throw new Error('Unable to fetch homepage hero image');
-        }
-
+        if (!response.ok) throw new Error('Unable to fetch homepage hero image');
         const result = await response.json();
-
         const imageUrl =
           result.image?.public_url ||
           result.image?.image_url ||
@@ -502,15 +466,11 @@ function Home() {
           result.public_url ||
           result.image_url ||
           result.url;
-
-        if (result.success && imageUrl) {
-          setHomeHeroImage(imageUrl);
-        }
+        if (result.success && imageUrl) setHomeHeroImage(imageUrl);
       } catch (error) {
         console.error('Failed to load homepage hero image:', error);
       }
     };
-
     fetchHomeHeroImage();
   }, []);
 
@@ -520,48 +480,33 @@ function Home() {
         const { data: configData, error: configError } = await supabase
           .from('site_config')
           .select('config_key, config_value');
-
         if (!configError && configData) {
           const configObj = {};
-          configData.forEach(item => {
-            configObj[item.config_key] = item.config_value;
-          });
+          configData.forEach(item => { configObj[item.config_key] = item.config_value; });
           setSiteConfig(prev => ({ ...prev, ...configObj }));
         }
       } catch (error) {
         console.error('Failed to fetch site data:', error);
       }
     };
-
     fetchSiteData();
   }, []);
 
   useEffect(() => {
     const checkAuth = async () => {
       const accessToken = localStorage.getItem('accessToken');
-
       if (accessToken) {
         setIsAuthenticated(true);
-
         try {
           let resolvedUser = await authService.getCurrentUserWithSubscription();
-
-          if (!resolvedUser) {
-            resolvedUser = await authService.getCurrentUser();
-          }
-
+          if (!resolvedUser) resolvedUser = await authService.getCurrentUser();
           if (resolvedUser) {
             setUser(resolvedUser);
-
             const adminAccount = checkIsAdmin(resolvedUser);
             const tutorAccount = checkIsTutor(resolvedUser);
-
             setIsAdmin(adminAccount);
             setIsTutor(tutorAccount);
-
-            if (tutorAccount) {
-              await fetchTutorStats();
-            }
+            if (tutorAccount) await fetchTutorStats();
           } else {
             setIsAdmin(false);
             setIsTutor(false);
@@ -582,10 +527,8 @@ function Home() {
         setIsTutor(false);
         setIsAdmin(false);
       }
-
       setLoading(false);
     };
-
     checkAuth();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -594,19 +537,12 @@ function Home() {
     try {
       const token = localStorage.getItem('accessToken');
       if (!token) return;
-
       const response = await fetch(
         `${process.env.REACT_APP_API_URL || 'https://eduspantech-backend.onrender.com/api'}/earnings`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
-        }
+        { headers: { Authorization: `Bearer ${token}` } }
       );
-
       if (response.ok) {
         const data = await response.json();
-
         if (data.success && data.earnings) {
           setTutorStats({
             totalSessions: data.earnings.sessionsCount || 0,
@@ -635,48 +571,12 @@ function Home() {
   };
 
   const countries = [
-    {
-      id: 'za',
-      code: 'ZA',
-      name: 'South Africa',
-      description: 'CAPS & IEB (Grades 8–12)',
-      levels: ['Grade 8-12', 'Matric', 'University Prep']
-    },
-    {
-      id: 'us',
-      code: 'US',
-      name: 'United States',
-      description: 'Algebra 1/2, Geometry, Pre-Calculus, AP Calculus',
-      levels: ['Middle School', 'High School', 'AP']
-    },
-    {
-      id: 'gb',
-      code: 'GB',
-      name: 'United Kingdom',
-      description: 'GCSE & A-Level Mathematics',
-      levels: ['Key Stage 4', 'Key Stage 5', 'University Prep']
-    },
-    {
-      id: 'au',
-      code: 'AU',
-      name: 'Australia',
-      description: 'Mathematical Methods & Specialist',
-      levels: ['Years 7-10', 'Years 11-12', 'Tertiary Prep']
-    },
-    {
-      id: 'sg',
-      code: 'SG',
-      name: 'Singapore',
-      description: 'GCE O-Level & Junior College H2',
-      levels: ['Secondary 1-4', 'Junior College', 'University Prep']
-    },
-    {
-      id: 'jp',
-      code: 'JP',
-      name: 'Japan',
-      description: 'Senior High Mathematics & Vectors',
-      levels: ['Junior High', 'Senior High', 'University Prep']
-    }
+    { id: 'za', code: 'ZA', name: 'South Africa', description: 'CAPS & IEB (Grades 8–12)', levels: ['Grade 8-12', 'Matric', 'University Prep'] },
+    { id: 'us', code: 'US', name: 'United States', description: 'Algebra 1/2, Geometry, Pre-Calculus, AP Calculus', levels: ['Middle School', 'High School', 'AP'] },
+    { id: 'gb', code: 'GB', name: 'United Kingdom', description: 'GCSE & A-Level Mathematics', levels: ['Key Stage 4', 'Key Stage 5', 'University Prep'] },
+    { id: 'au', code: 'AU', name: 'Australia', description: 'Mathematical Methods & Specialist', levels: ['Years 7-10', 'Years 11-12', 'Tertiary Prep'] },
+    { id: 'sg', code: 'SG', name: 'Singapore', description: 'GCE O-Level & Junior College H2', levels: ['Secondary 1-4', 'Junior College', 'University Prep'] },
+    { id: 'jp', code: 'JP', name: 'Japan', description: 'Senior High Mathematics & Vectors', levels: ['Junior High', 'Senior High', 'University Prep'] }
   ];
 
   const handleFlagError = (countryId) => {
@@ -693,7 +593,6 @@ function Home() {
 
   if (isAuthenticated && isAdmin) {
     navigate('/admin/dashboard', { replace: true });
-
     return (
       <div className="home-loading">
         <div className="loader">Redirecting to admin panel…</div>
@@ -701,9 +600,9 @@ function Home() {
     );
   }
 
-  // ============================================
-  // TUTOR HOME VIEW
-  // ============================================
+  /* ============================
+     TUTOR HOME VIEW
+     ============================ */
   if (isAuthenticated && isTutor) {
     return (
       <div className="home-page">
@@ -721,31 +620,19 @@ function Home() {
             </p>
 
             <div className="action-actions">
-              <button
-                className="action-cta"
-                onClick={() => navigate('/tutor/dashboard')}
-              >
+              <button className="action-cta" onClick={() => navigate('/tutor/dashboard')}>
                 <span className="action-cta-left">
-                  <span className="icon">
-                    <LayoutDashboard size={22} />
-                  </span>
+                  <span className="icon"><LayoutDashboard size={22} /></span>
                   <span>
                     <div className="label">Go to Dashboard</div>
                     <div className="sub">Students, progress and today's overview</div>
                   </span>
                 </span>
-                <span className="arrow">
-                  <ArrowRight size={18} />
-                </span>
+                <span className="arrow"><ArrowRight size={18} /></span>
               </button>
 
-              <button
-                className="action-card earnings"
-                onClick={() => navigate('/tutor/earnings')}
-              >
-                <span className="tile">
-                  <TrendingUp size={22} />
-                </span>
+              <button className="action-card earnings" onClick={() => navigate('/tutor/earnings')}>
+                <span className="tile"><TrendingUp size={22} /></span>
                 <span className="text">
                   <div className="label">View Earnings</div>
                   <div className="sub">Payouts, history and monthly totals</div>
@@ -753,13 +640,8 @@ function Home() {
                 <ArrowRight className="chev" size={20} />
               </button>
 
-              <button
-                className="action-card sessions"
-                onClick={() => navigate('/my-sessions')}
-              >
-                <span className="tile">
-                  <CalendarDays size={22} />
-                </span>
+              <button className="action-card sessions" onClick={() => navigate('/my-sessions')}>
+                <span className="tile"><CalendarDays size={22} /></span>
                 <span className="text">
                   <div className="label">My Sessions</div>
                   <div className="sub">Upcoming lessons and past bookings</div>
@@ -767,13 +649,8 @@ function Home() {
                 <ArrowRight className="chev" size={20} />
               </button>
 
-              <button
-                className="action-card team"
-                onClick={() => navigate('/profile')}
-              >
-                <span className="tile">
-                  <UserCog size={22} />
-                </span>
+              <button className="action-card team" onClick={() => navigate('/profile')}>
+                <span className="tile"><UserCog size={22} /></span>
                 <span className="text">
                   <div className="label">Update Profile</div>
                   <div className="sub">Keep your tutor profile current</div>
@@ -782,7 +659,6 @@ function Home() {
               </button>
             </div>
 
-            {/* ===== TUTOR HERO STATS — fixed, not truncated ===== */}
             <div className="hero-stats">
               <div className="stat-item">
                 <span className="stat-number">{tutorStats.totalSessions}</span>
@@ -817,18 +693,14 @@ function Home() {
         <section className="quick-actions-section">
           <div className="container">
             <div className="section-header">
-              <span className="section-tag">
-                <Zap size={14} className="inline-icon" /> Quick Actions
-              </span>
+              <span className="section-tag"><Zap size={14} className="inline-icon" /> Quick Actions</span>
               <h2>Manage your tutoring</h2>
               <p>Everything you need to manage your tutoring business</p>
             </div>
 
             <div className="action-actions">
               <button className="action-card earnings" onClick={() => navigate('/tutor/students')}>
-                <span className="tile">
-                  <Users size={22} />
-                </span>
+                <span className="tile"><Users size={22} /></span>
                 <span className="text">
                   <div className="label">View Students</div>
                   <div className="sub">See all students you're teaching</div>
@@ -837,9 +709,7 @@ function Home() {
               </button>
 
               <button className="action-card sessions" onClick={() => navigate('/tutor/earnings')}>
-                <span className="tile">
-                  <TrendingUp size={22} />
-                </span>
+                <span className="tile"><TrendingUp size={22} /></span>
                 <span className="text">
                   <div className="label">Check Earnings</div>
                   <div className="sub">Track your tutoring income</div>
@@ -848,9 +718,7 @@ function Home() {
               </button>
 
               <button className="action-card team" onClick={() => navigate('/my-sessions')}>
-                <span className="tile">
-                  <CalendarDays size={22} />
-                </span>
+                <span className="tile"><CalendarDays size={22} /></span>
                 <span className="text">
                   <div className="label">Manage Sessions</div>
                   <div className="sub">View and manage your sessions</div>
@@ -859,9 +727,7 @@ function Home() {
               </button>
 
               <button className="action-card earnings" onClick={() => navigate('/profile')}>
-                <span className="tile">
-                  <User size={22} />
-                </span>
+                <span className="tile"><User size={22} /></span>
                 <span className="text">
                   <div className="label">Update Profile</div>
                   <div className="sub">Keep your tutor profile current</div>
@@ -885,45 +751,32 @@ function Home() {
                 <div className="feature-icon"><Target size={32} /></div>
                 <h3>24/7 Global Access</h3>
                 <p>Learn anytime, anywhere. Our 9-region infrastructure ensures low-latency connections for students worldwide.</p>
-                <div className="feature-meta">
-                  <span><Zap size={12} /> &lt;30ms latency</span>
-                </div>
+                <div className="feature-meta"><span><Zap size={12} /> &lt;30ms latency</span></div>
               </div>
-
               <div className="feature-card feature-card-2">
                 <div className="feature-icon"><PenTool size={32} /></div>
                 <h3>Interactive Whiteboard</h3>
                 <p>Real-time collaborative solving with ultra-low-bandwidth vector rendering — only 15MB per hour.</p>
-                <div className="feature-meta">
-                  <span><PenTool size={12} /> WebGL powered</span>
-                </div>
+                <div className="feature-meta"><span><PenTool size={12} /> WebGL powered</span></div>
               </div>
-
               <div className="feature-card feature-card-3">
                 <div className="feature-icon"><Globe size={32} /></div>
                 <h3>Global Curriculum Alignment</h3>
                 <p>South Africa CAPS/IEB, US Algebra/AP Calculus, UK A-Levels, Australia, Singapore, and more.</p>
-                <div className="feature-meta">
-                  <span><BookOpen size={12} /> 7+ curricula</span>
-                </div>
+                <div className="feature-meta"><span><BookOpen size={12} /> 7+ curricula</span></div>
               </div>
-
               <div className="feature-card feature-card-4">
                 <div className="feature-icon"><Shield size={32} /></div>
                 <h3>Enterprise-Grade Security</h3>
                 <p>AES-256 encryption, zero-knowledge PII masking, and compliance with POPIA &amp; GDPR standards.</p>
-                <div className="feature-meta">
-                  <span><Shield size={12} /> GDPR &amp; POPIA</span>
-                </div>
+                <div className="feature-meta"><span><Shield size={12} /> GDPR &amp; POPIA</span></div>
               </div>
             </div>
           </div>
         </section>
 
         <section className="regions-map-section">
-          <div className="container">
-            <RegionsMap />
-          </div>
+          <div className="container"><RegionsMap /></div>
         </section>
 
         <section className="curriculum-section">
@@ -938,7 +791,6 @@ function Home() {
               {countries.map((country) => {
                 const flagUrl = `https://flagcdn.com/w80/${country.id}.png`;
                 const showFallback = failedFlags[country.id];
-
                 return (
                   <div key={country.id} className="curriculum-item">
                     {!showFallback ? (
@@ -952,10 +804,8 @@ function Home() {
                     ) : (
                       <div className="curriculum-flag-fallback">{country.code}</div>
                     )}
-
                     <h4>{country.name}</h4>
                     <p>{country.description}</p>
-
                     <div className="curriculum-levels">
                       {country.levels?.map((level, idx) => (
                         <span key={idx} className="level-tag">{level}</span>
@@ -987,7 +837,6 @@ function Home() {
                   <li>🇦🇺 Sydney (ap-southeast-2)</li>
                 </ul>
               </div>
-
               <div className="infrastructure-map">
                 <div className="map-grid">
                   {[1,2,3,4,5,6,7,8,9].map((i) => (
@@ -1006,23 +855,15 @@ function Home() {
             <div className="cta-content">
               <h2>Ready for your next <br />tutoring session?</h2>
               <p>Continue helping students master their subjects.</p>
-
-              <button
-                className="action-cta"
-                onClick={() => navigate('/tutor/dashboard')}
-              >
+              <button className="action-cta" onClick={() => navigate('/tutor/dashboard')}>
                 <span className="action-cta-left">
-                  <span className="icon">
-                    <LayoutDashboard size={22} />
-                  </span>
+                  <span className="icon"><LayoutDashboard size={22} /></span>
                   <span>
                     <div className="label">Go to Dashboard</div>
                     <div className="sub">Students, progress and today's overview</div>
                   </span>
                 </span>
-                <span className="arrow">
-                  <ArrowRight size={18} />
-                </span>
+                <span className="arrow"><ArrowRight size={18} /></span>
               </button>
             </div>
           </div>
@@ -1033,9 +874,9 @@ function Home() {
     );
   }
 
-  // ============================================
-  // STUDENT / NON-AUTHENTICATED HOME VIEW
-  // ============================================
+  /* ============================
+     STUDENT / NON-AUTH HOME VIEW
+     ============================ */
   return (
     <div className="home-page">
       <section className="hero-section student-home-hero">
@@ -1048,7 +889,6 @@ function Home() {
                   {getUserName()}! <Handshake size={32} className="inline-icon" />
                 </span>
               </h1>
-
               <p className="hero-subtitle">
                 Continue your education journey with your {getUserTier()} Tier plan.
                 Your next session is just a click away.
@@ -1060,7 +900,6 @@ function Home() {
                 Education for the<br />
                 <em className="accent">love of my life</em>
               </h1>
-
               <p className="hero-subtitle-refined">
                 From Grade 8 to 2nd-Year Tertiary — world-class tutoring, powered
                 by a 24/7 global infrastructure across 9 AWS regions.
@@ -1072,9 +911,7 @@ function Home() {
             {isAuthenticated ? (
               <>
                 <button className="action-card learn" onClick={() => navigate('/subjects')}>
-                  <span className="tile">
-                    <BookOpen size={22} />
-                  </span>
+                  <span className="tile"><BookOpen size={22} /></span>
                   <span className="text">
                     <div className="label">Continue Learning</div>
                     <div className="sub">Browse your subjects and resources</div>
@@ -1083,9 +920,7 @@ function Home() {
                 </button>
 
                 <button className="action-card earnings" onClick={() => navigate('/profile')}>
-                  <span className="tile">
-                    <User size={22} />
-                  </span>
+                  <span className="tile"><User size={22} /></span>
                   <span className="text">
                     <div className="label">My Profile</div>
                     <div className="sub">Manage your account and preferences</div>
@@ -1094,9 +929,7 @@ function Home() {
                 </button>
 
                 <button className="action-card sessions" onClick={() => navigate('/tutors')}>
-                  <span className="tile">
-                    <Users size={22} />
-                  </span>
+                  <span className="tile"><Users size={22} /></span>
                   <span className="text">
                     <div className="label">Find a Tutor</div>
                     <div className="sub">Connect with expert educators</div>
@@ -1106,31 +939,19 @@ function Home() {
               </>
             ) : (
               <>
-                <button
-                  className="action-cta"
-                  onClick={() => navigate('/register')}
-                >
+                <button className="action-cta" onClick={() => navigate('/register')}>
                   <span className="action-cta-left">
-                    <span className="icon">
-                      <Plus size={22} />
-                    </span>
+                    <span className="icon"><Plus size={22} /></span>
                     <span>
                       <div className="label">Start a free trial</div>
                       <div className="sub">No card required — 7 days on us</div>
                     </span>
                   </span>
-                  <span className="arrow">
-                    <ArrowRight size={18} />
-                  </span>
+                  <span className="arrow"><ArrowRight size={18} /></span>
                 </button>
 
-                <button
-                  className="action-card team"
-                  onClick={() => navigate('/tutors')}
-                >
-                  <span className="tile">
-                    <Users size={22} />
-                  </span>
+                <button className="action-card team" onClick={() => navigate('/tutors')}>
+                  <span className="tile"><Users size={22} /></span>
                   <span className="text">
                     <div className="label">Meet our tutors</div>
                     <div className="sub">See the educators behind EduSpantech</div>
@@ -1138,13 +959,8 @@ function Home() {
                   <ArrowRight className="chev" size={20} />
                 </button>
 
-                <button
-                  className="action-card sessions"
-                  onClick={() => navigate('/login')}
-                >
-                  <span className="tile">
-                    <LogIn size={22} />
-                  </span>
+                <button className="action-card sessions" onClick={() => navigate('/login')}>
+                  <span className="tile"><LogIn size={22} /></span>
                   <span className="text">
                     <div className="label">Sign in</div>
                     <div className="sub">Already have an account?</div>
@@ -1154,11 +970,7 @@ function Home() {
 
                 <p className="hero-cta-note" style={{ marginTop: 4 }}>
                   No card required. Already have an account?{' '}
-                  <button
-                    type="button"
-                    className="hero-cta-link"
-                    onClick={() => navigate('/login')}
-                  >
+                  <button type="button" className="hero-cta-link" onClick={() => navigate('/login')}>
                     Sign in
                   </button>
                 </p>
@@ -1166,7 +978,7 @@ function Home() {
             )}
           </div>
 
-          {/* ===== STUDENT HERO STATS — fixed, not truncated ===== */}
+          {/* ===== HERO STATS — Plan stat fixed ===== */}
           <div className="hero-stats">
             {isAuthenticated ? (
               <>
@@ -1180,8 +992,8 @@ function Home() {
                   <span className="stat-label-white">Day Streak</span>
                 </div>
                 <div className="stat-divider"></div>
-                <div className="stat-item">
-                  <span className="stat-number">{getUserTier()}</span>
+                <div className="stat-item stat-item--plan">
+                  <span className="stat-plan">{getUserTier()}</span>
                   <span className="stat-label-white">Current Plan</span>
                 </div>
               </>
@@ -1219,9 +1031,7 @@ function Home() {
           <div className="container">
             <div className="action-actions">
               <button className="action-card earnings" onClick={() => navigate('/subjects')}>
-                <span className="tile">
-                  <BookOpen size={22} />
-                </span>
+                <span className="tile"><BookOpen size={22} /></span>
                 <span className="text">
                   <div className="label">Browse Subjects</div>
                   <div className="sub">Explore available topics</div>
@@ -1230,9 +1040,7 @@ function Home() {
               </button>
 
               <button className="action-card team" onClick={() => navigate('/profile')}>
-                <span className="tile">
-                  <User size={22} />
-                </span>
+                <span className="tile"><User size={22} /></span>
                 <span className="text">
                   <div className="label">Account Settings</div>
                   <div className="sub">Manage your profile and preferences</div>
@@ -1241,9 +1049,7 @@ function Home() {
               </button>
 
               <button className="action-card earnings" onClick={() => navigate('/resources')}>
-                <span className="tile">
-                  <Library size={22} />
-                </span>
+                <span className="tile"><Library size={22} /></span>
                 <span className="text">
                   <div className="label">Learning Resources</div>
                   <div className="sub">Access on-demand content vaults</div>
@@ -1261,19 +1067,15 @@ function Home() {
             <span className="section-tag">
               {isAuthenticated ? 'Your Learning Tools' : 'Why EduSpantech'}
             </span>
-
             <h2>
               {isAuthenticated
                 ? `Continue your learning journey, ${getUserName()}`
-                : 'Built for educational excellence'
-              }
+                : 'Built for educational excellence'}
             </h2>
-
             <p>
               {isAuthenticated
                 ? 'Access your personalized learning tools and continue your journey to mastery.'
-                : 'Our platform delivers premium education through cutting-edge technology and expert South African tutors.'
-              }
+                : 'Our platform delivers premium education through cutting-edge technology and expert South African tutors.'}
             </p>
           </div>
 
@@ -1282,45 +1084,32 @@ function Home() {
               <div className="feature-icon"><Target size={32} /></div>
               <h3>24/7 Global Access</h3>
               <p>Learn anytime, anywhere. Our 9-region infrastructure ensures low-latency connections for students worldwide.</p>
-              <div className="feature-meta">
-                <span><Zap size={12} /> &lt;30ms latency</span>
-              </div>
+              <div className="feature-meta"><span><Zap size={12} /> &lt;30ms latency</span></div>
             </div>
-
             <div className="feature-card feature-card-2">
               <div className="feature-icon"><PenTool size={32} /></div>
               <h3>Interactive Whiteboard</h3>
               <p>Real-time collaborative solving with ultra-low-bandwidth vector rendering — only 15MB per hour.</p>
-              <div className="feature-meta">
-                <span><PenTool size={12} /> WebGL powered</span>
-              </div>
+              <div className="feature-meta"><span><PenTool size={12} /> WebGL powered</span></div>
             </div>
-
             <div className="feature-card feature-card-3">
               <div className="feature-icon"><Globe size={32} /></div>
               <h3>Global Curriculum Alignment</h3>
               <p>South Africa CAPS/IEB, US Algebra/AP Calculus, UK A-Levels, Australia, Singapore, and more.</p>
-              <div className="feature-meta">
-                <span><BookOpen size={12} /> 7+ curricula</span>
-              </div>
+              <div className="feature-meta"><span><BookOpen size={12} /> 7+ curricula</span></div>
             </div>
-
             <div className="feature-card feature-card-4">
               <div className="feature-icon"><Shield size={32} /></div>
               <h3>Enterprise-Grade Security</h3>
               <p>AES-256 encryption, zero-knowledge PII masking, and compliance with POPIA &amp; GDPR standards.</p>
-              <div className="feature-meta">
-                <span><Shield size={12} /> GDPR &amp; POPIA</span>
-              </div>
+              <div className="feature-meta"><span><Shield size={12} /> GDPR &amp; POPIA</span></div>
             </div>
           </div>
         </div>
       </section>
 
       <section className="regions-map-section">
-        <div className="container">
-          <RegionsMap />
-        </div>
+        <div className="container"><RegionsMap /></div>
       </section>
 
       {!isAuthenticated && <Pricing />}
@@ -1334,26 +1123,17 @@ function Home() {
                 <h2>Track your learning journey</h2>
                 <p>Stay motivated with real-time progress tracking and personalized learning recommendations.</p>
               </div>
-
               <div className="progress-stats">
                 <div className="progress-stat">
-                  <div className="progress-circle" style={{ '--progress': '75%' }}>
-                    <span>75%</span>
-                  </div>
+                  <div className="progress-circle" style={{ '--progress': '75%' }}><span>75%</span></div>
                   <p>Algebra Mastery</p>
                 </div>
-
                 <div className="progress-stat">
-                  <div className="progress-circle" style={{ '--progress': '45%' }}>
-                    <span>45%</span>
-                  </div>
+                  <div className="progress-circle" style={{ '--progress': '45%' }}><span>45%</span></div>
                   <p>Calculus Progress</p>
                 </div>
-
                 <div className="progress-stat">
-                  <div className="progress-circle" style={{ '--progress': '90%' }}>
-                    <span>90%</span>
-                  </div>
+                  <div className="progress-circle" style={{ '--progress': '90%' }}><span>90%</span></div>
                   <p>Geometry Complete</p>
                 </div>
               </div>
@@ -1369,12 +1149,10 @@ function Home() {
             <h2>Education without borders</h2>
             <p>Our South African tutors are trained to teach multiple international curricula seamlessly.</p>
           </div>
-
           <div className="curriculum-grid">
             {countries.map((country) => {
               const flagUrl = `https://flagcdn.com/w80/${country.id}.png`;
               const showFallback = failedFlags[country.id];
-
               return (
                 <div key={country.id} className="curriculum-item">
                   {!showFallback ? (
@@ -1388,10 +1166,8 @@ function Home() {
                   ) : (
                     <div className="curriculum-flag-fallback">{country.code}</div>
                   )}
-
                   <h4>{country.name}</h4>
                   <p>{country.description}</p>
-
                   <div className="curriculum-levels">
                     {country.levels?.map((level, idx) => (
                       <span key={idx} className="level-tag">{level}</span>
@@ -1411,7 +1187,6 @@ function Home() {
               <span className="section-tag">Powered by AWS</span>
               <h2>9-region global infrastructure</h2>
               <p>Our platform spans 9 AWS regions worldwide, ensuring low-latency connections and 99.99% availability.</p>
-
               <ul className="infrastructure-list">
                 <li>🇿🇦 Cape Town (af-south-1) — Primary</li>
                 <li>🇧🇷 São Paulo (sa-east-1)</li>
@@ -1424,7 +1199,6 @@ function Home() {
                 <li>🇦🇺 Sydney (ap-southeast-2)</li>
               </ul>
             </div>
-
             <div className="infrastructure-map">
               <div className="map-grid">
                 {[1,2,3,4,5,6,7,8,9].map((i) => (
@@ -1445,11 +1219,8 @@ function Home() {
               <>
                 <h2>Ready for your next <br />session?</h2>
                 <p>Continue your learning journey with your personalized tutor matching.</p>
-
                 <button className="action-card learn" onClick={() => navigate('/subjects')}>
-                  <span className="tile">
-                    <BookOpen size={22} />
-                  </span>
+                  <span className="tile"><BookOpen size={22} /></span>
                   <span className="text">
                     <div className="label">Browse Subjects</div>
                     <div className="sub">Continue where you left off</div>
@@ -1461,25 +1232,16 @@ function Home() {
               <>
                 <h2>Ready to make education <br />the love of my life?</h2>
                 <p>Join thousands of students already learning with EduSpantech.</p>
-
-                <button
-                  className="action-cta"
-                  onClick={() => navigate('/register')}
-                >
+                <button className="action-cta" onClick={() => navigate('/register')}>
                   <span className="action-cta-left">
-                    <span className="icon">
-                      <Plus size={22} />
-                    </span>
+                    <span className="icon"><Plus size={22} /></span>
                     <span>
                       <div className="label">Start Your Free Trial</div>
                       <div className="sub">No credit card required</div>
                     </span>
                   </span>
-                  <span className="arrow">
-                    <ArrowRight size={18} />
-                  </span>
+                  <span className="arrow"><ArrowRight size={18} /></span>
                 </button>
-
                 <p className="cta-small">No credit card required • 7-day free trial</p>
               </>
             )}

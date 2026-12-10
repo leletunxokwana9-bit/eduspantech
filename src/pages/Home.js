@@ -21,7 +21,7 @@ import tiktokIcon from '../assets/social/tiktok-rounded-square-white-icon.png';
 
 /* ============================================
    MATHEMATICAL ORBIT
-   ============================================ */.
+   ============================================ */
 const MathematicalOrbit = () => {
   const [isHovered, setIsHovered] = useState(false);
   const mathSymbols = ['∫', 'π', '∑', 'θ', 'Δ', '∞', '√', '∂'];

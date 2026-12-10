@@ -6,35 +6,11 @@ import Pricing from '../components/home/Pricing/Pricing';
 import RegionsMap from '../components/RegionsMap';
 import './Home.css';
 import {
-  GraduationCap,
-  Users,
-  Target,
-  Shield,
-  Lock,
-  Globe,
-  BookOpen,
-  BarChart3,
-  Zap,
-  PenTool,
-  Award,
-  Sparkles,
-  Mail,
-  Phone,
-  MapPin,
-  ArrowRight,
-  Plus,
-  LogIn,
-  LayoutDashboard,
-  CalendarDays,
-  User,
-  UserCog,
-  Compass,
-  CheckCircle,
-  Radio,
-  TrendingUp,
-  Library,
-  BookMarked,
-  Handshake,
+  GraduationCap, Users, Target, Shield, Lock, Globe, BookOpen,
+  BarChart3, Zap, PenTool, Award, Sparkles, Mail, Phone, MapPin,
+  ArrowRight, Plus, LogIn, LayoutDashboard, CalendarDays, User,
+  UserCog, Compass, CheckCircle, Radio, TrendingUp, Library,
+  BookMarked, Handshake,
 } from 'lucide-react';
 
 import facebookIcon from '../assets/social/facebook-round-color-icon.png';
@@ -407,6 +383,12 @@ function Home() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [homeHeroImage, setHomeHeroImage] = useState('');
 
+  // ✅ NEW: real student stats (sessions completed + day streak)
+  const [studentStats, setStudentStats] = useState({
+    sessionsCompleted: 0,
+    streakDays: 0,
+  });
+
   const [tutorStats, setTutorStats] = useState({
     totalSessions: 0,
     studentsTaught: 0,
@@ -492,6 +474,64 @@ function Home() {
     fetchSiteData();
   }, []);
 
+  // ============================================
+  // FETCH STUDENT STATS (completed sessions + streak)
+  // Uses the existing GET /api/sessions endpoint.
+  // ============================================
+  const fetchStudentStats = async () => {
+    try {
+      const token = localStorage.getItem('accessToken');
+      if (!token) return;
+
+      const API =
+        process.env.REACT_APP_API_URL ||
+        'https://eduspantech-backend.onrender.com/api';
+
+      const res = await fetch(`${API}/sessions`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (!res.ok) {
+        console.warn('Failed to fetch sessions for stats:', res.status);
+        return;
+      }
+
+      const data = await res.json();
+      const sessions = data.sessions || data.data || [];
+
+      // Completed sessions = both 'completed' and legacy 'ended'
+      const completedSessions = sessions.filter(
+        (s) => s.status === 'completed' || s.status === 'ended'
+      );
+
+      // Day streak = consecutive calendar days ending today (or yesterday)
+      // that have at least one completed session.
+      const dayStrings = completedSessions
+        .map((s) => new Date(s.date).toDateString())
+        .filter((d) => d !== 'Invalid Date');
+
+      const uniqueDays = new Set(dayStrings);
+
+      let streak = 0;
+      const cursor = new Date();
+      // Allow the streak to "start" yesterday if nothing was done today
+      if (!uniqueDays.has(cursor.toDateString())) {
+        cursor.setDate(cursor.getDate() - 1);
+      }
+      while (uniqueDays.has(cursor.toDateString())) {
+        streak += 1;
+        cursor.setDate(cursor.getDate() - 1);
+      }
+
+      setStudentStats({
+        sessionsCompleted: completedSessions.length,
+        streakDays: streak,
+      });
+    } catch (err) {
+      console.error('Failed to fetch student stats:', err);
+    }
+  };
+
   useEffect(() => {
     const checkAuth = async () => {
       const accessToken = localStorage.getItem('accessToken');
@@ -506,7 +546,13 @@ function Home() {
             const tutorAccount = checkIsTutor(resolvedUser);
             setIsAdmin(adminAccount);
             setIsTutor(tutorAccount);
-            if (tutorAccount) await fetchTutorStats();
+
+            if (tutorAccount) {
+              await fetchTutorStats();
+            } else if (!adminAccount) {
+              // ✅ NEW: only fetch student stats for actual students
+              await fetchStudentStats();
+            }
           } else {
             setIsAdmin(false);
             setIsTutor(false);
@@ -978,17 +1024,17 @@ function Home() {
             )}
           </div>
 
-          {/* ===== HERO STATS — Plan stat fixed ===== */}
+          {/* ===== HERO STATS — real numbers now ===== */}
           <div className="hero-stats">
             {isAuthenticated ? (
               <>
                 <div className="stat-item">
-                  <span className="stat-number">{user?.sessionsCompleted || 0}</span>
+                  <span className="stat-number">{studentStats.sessionsCompleted}</span>
                   <span className="stat-label-white">Sessions Completed</span>
                 </div>
                 <div className="stat-divider"></div>
                 <div className="stat-item">
-                  <span className="stat-number">{user?.streakDays || 0}</span>
+                  <span className="stat-number">{studentStats.streakDays}</span>
                   <span className="stat-label-white">Day Streak</span>
                 </div>
                 <div className="stat-divider"></div>

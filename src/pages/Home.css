@@ -1,11 +1,10 @@
 /* ============================================================
-   EDUSPANTECH — HOME PAGE STYLES
-   Full stylesheet covering:
-   - Mathematical orbit hero
-   - Hero stats (FIXED — no truncation)
+   EDUSPANTECH — HOME PAGE STYLES (FULL)
+   - Mathematical orbit
+   - Hero + hero stats (FIXED: no truncation, plan wraps)
    - Action cards / CTAs
    - Features, curriculum, infrastructure, CTA banner
-   - Footer (top bar, grid, social, CTA, bottom bar)
+   - Footer (top bar, grid, social, CTA, bottom)
    - Lucide inline-icon helper
    ============================================================ */
 
@@ -50,7 +49,7 @@
 }
 
 /* ============================================
-   INLINE LUCIDE ICONS — align with text
+   INLINE LUCIDE ICONS
    ============================================ */
 .inline-icon {
   display: inline-block;
@@ -95,9 +94,7 @@
   box-sizing: border-box;
 }
 
-.hero-content {
-  min-width: 0;
-}
+.hero-content { min-width: 0; }
 
 .hero-title {
   font-size: 52px;
@@ -152,7 +149,7 @@
 }
 
 /* ============================================
-   HERO STATS — FIXED (no truncation)
+   HERO STATS — no truncation, plan wraps
    ============================================ */
 .hero-stats {
   display: flex;
@@ -202,6 +199,28 @@
   margin: 0 20px 0 0;
 }
 
+/* Plan stat — "Gold Bundle" wraps instead of clipping */
+.stat-item--plan {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.stat-plan {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-primary, #f1f5f9);
+  line-height: 1.15;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  max-width: 100%;
+}
+
+.stat-item--plan .stat-label-white {
+  max-width: 180px;
+  white-space: normal;
+}
+
 /* Non-authenticated refined stats */
 .hero-stats-refined {
   display: flex;
@@ -237,7 +256,7 @@
 }
 
 /* ============================================
-   MATHEMATICAL ORBIT (tutor hero visual)
+   MATHEMATICAL ORBIT
    ============================================ */
 .hero-visual {
   position: relative;
@@ -505,7 +524,6 @@
   color: var(--text-muted, #94a3b8);
 }
 
-/* Themed tile variants */
 .action-card.earnings .tile { background: rgba(16, 185, 129, 0.14); color: #34d399; }
 .action-card.sessions .tile { background: rgba(59, 130, 246, 0.14); color: #60a5fa; }
 .action-card.team .tile     { background: rgba(168, 85, 247, 0.14); color: #c084fc; }
@@ -618,9 +636,7 @@
 /* ============================================
    FEATURES SECTION
    ============================================ */
-.features-section {
-  padding: 96px 0;
-}
+.features-section { padding: 96px 0; }
 
 .features-grid {
   display: grid;
@@ -706,19 +722,14 @@
 }
 
 /* ============================================
-   REGIONS MAP SECTION
+   REGIONS MAP / PROGRESS
    ============================================ */
 .regions-map-section {
   padding: 72px 0;
   background: var(--bg-secondary, #0f172a);
 }
 
-/* ============================================
-   PROGRESS SECTION (authenticated student)
-   ============================================ */
-.progress-section {
-  padding: 96px 0;
-}
+.progress-section { padding: 96px 0; }
 
 .progress-content {
   display: grid;
@@ -731,7 +742,7 @@
   font-size: 38px;
   font-weight: 800;
   letter-spacing: -0.5px;
-  margin: 12px 0 12px;
+  margin: 12px 0;
   color: var(--text-primary, #f8fafc);
 }
 
@@ -788,7 +799,7 @@
 }
 
 /* ============================================
-   CURRICULUM SECTION
+   CURRICULUM
    ============================================ */
 .curriculum-section {
   padding: 96px 0;
@@ -869,11 +880,9 @@
 }
 
 /* ============================================
-   INFRASTRUCTURE SECTION
+   INFRASTRUCTURE
    ============================================ */
-.infrastructure-section {
-  padding: 96px 0;
-}
+.infrastructure-section { padding: 96px 0; }
 
 .infrastructure-content {
   display: grid;
@@ -995,7 +1004,7 @@
 }
 
 /* ============================================
-   FOOTER — ENHANCED
+   FOOTER
    ============================================ */
 .footer-enhanced {
   background: #070b18;
@@ -1004,7 +1013,6 @@
   margin-top: auto;
 }
 
-/* Top bar */
 .footer-top-bar {
   background: rgba(129, 140, 248, 0.06);
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
@@ -1040,9 +1048,7 @@
   50%      { opacity: 0.4; }
 }
 
-.top-bar-text {
-  color: #cbd5e1;
-}
+.top-bar-text { color: #cbd5e1; }
 
 .top-bar-right {
   display: flex;
@@ -1073,10 +1079,7 @@
   border-radius: 999px;
 }
 
-/* Main footer grid */
-.footer-main {
-  padding: 64px 0 48px;
-}
+.footer-main { padding: 64px 0 48px; }
 
 .footer-grid {
   display: grid;
@@ -1159,9 +1162,7 @@
   margin: 0 0 16px;
 }
 
-.footer-newsletter {
-  margin-top: 24px;
-}
+.footer-newsletter { margin-top: 24px; }
 
 .footer-newsletter h4 {
   display: flex;
@@ -1226,7 +1227,6 @@
   gap: 4px;
 }
 
-/* Specialties tags */
 .specs-grid {
   display: flex;
   flex-wrap: wrap;
@@ -1246,7 +1246,6 @@
   border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
-/* What we teach */
 .sessions-grid {
   display: flex;
   flex-direction: column;
@@ -1275,7 +1274,6 @@
   border-radius: 6px;
 }
 
-/* Related links */
 .related-grid {
   display: flex;
   flex-direction: column;
@@ -1291,7 +1289,6 @@
 
 .related-tag:hover { color: #a5b4fc; }
 
-/* Social section */
 .footer-social-section {
   margin-top: 48px;
   padding-top: 32px;
@@ -1334,7 +1331,6 @@
   color: #cbd5e1;
 }
 
-/* CTA banner */
 .footer-cta-banner {
   padding: 40px 0;
   background: linear-gradient(135deg, rgba(79, 70, 229, 0.18), rgba(124, 58, 237, 0.1));
@@ -1416,14 +1412,9 @@
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-.cta-btn-secondary:hover {
-  background: rgba(255, 255, 255, 0.1);
-}
+.cta-btn-secondary:hover { background: rgba(255, 255, 255, 0.1); }
 
-/* Bottom bar */
-.footer-bottom {
-  padding: 40px 0 32px;
-}
+.footer-bottom { padding: 40px 0 32px; }
 
 .bottom-bar-content {
   display: grid;
@@ -1480,7 +1471,6 @@
 }
 
 .footer-legal-links a:hover { color: #a5b4fc; }
-
 .footer-legal-links .divider { color: #334155; }
 
 .footer-legal-statement {
@@ -1527,7 +1517,7 @@
 }
 
 /* ============================================
-   RESPONSIVE — HERO
+   RESPONSIVE
    ============================================ */
 @media (max-width: 1024px) {
   .hero-section {
@@ -1537,9 +1527,7 @@
   }
 
   .hero-visual,
-  .home-hero-visual {
-    min-height: 380px;
-  }
+  .home-hero-visual { min-height: 380px; }
 
   .features-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .curriculum-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1559,7 +1547,7 @@
   .hero-subtitle,
   .hero-subtitle-refined { font-size: 15.5px; }
 
-  /* Hero stats stack cleanly */
+  /* Hero stats — stack cleanly */
   .hero-stats {
     flex-direction: column;
     align-items: flex-start;
@@ -1576,19 +1564,17 @@
   .stat-label-white,
   .stat-label { max-width: none; }
 
-  .hero-stats-refined {
-    flex-direction: column;
-    gap: 16px;
-  }
+  .stat-item--plan .stat-label-white { max-width: none; }
 
+  .stat-plan { font-size: 20px; }
+
+  .hero-stats-refined { flex-direction: column; gap: 16px; }
   .stat-refined-lbl { max-width: none; }
 
   .features-grid,
   .curriculum-grid,
   .quick-actions-section .action-actions,
-  .footer-grid {
-    grid-template-columns: 1fr;
-  }
+  .footer-grid { grid-template-columns: 1fr; }
 
   .progress-stats { grid-template-columns: 1fr; }
 
@@ -1598,15 +1584,14 @@
   .footer-grid { gap: 32px; }
 
   .top-bar-content { flex-direction: column; align-items: flex-start; }
-
   .cta-banner-content { flex-direction: column; align-items: flex-start; }
-
   .infrastructure-list { grid-template-columns: 1fr; }
-
   .map-grid { gap: 16px; }
 }
 
-/* Reduced motion */
+/* ============================================
+   REDUCED MOTION
+   ============================================ */
 @media (prefers-reduced-motion: reduce) {
   .core-ring-1,
   .core-ring-2,

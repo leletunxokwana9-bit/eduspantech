@@ -6,7 +6,7 @@ import Pricing from '../components/home/Pricing/Pricing';
 import RegionsMap from '../components/RegionsMap';
 import './Home.css';
 
-// ===== Social brand icons (real PNGs, not emojis) =====
+// ===== Social brand icons (real PNGs, not emojis) =====/
 import facebookIcon from '../assets/social/facebook-round-color-icon.png';
 import xIcon from '../assets/social/x-social-media-black-icon.png';
 import linkedinIcon from '../assets/social/linkedin-app-icon.png';

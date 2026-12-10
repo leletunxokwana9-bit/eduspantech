@@ -5,8 +5,43 @@ import { supabase } from '../services/supabaseClient';
 import Pricing from '../components/home/Pricing/Pricing';
 import RegionsMap from '../components/RegionsMap';
 import './Home.css';
+import {
+  GraduationCap,
+  Users,
+  Target,
+  Shield,
+  Lock,
+  Globe,
+  BookOpen,
+  BarChart3,
+  Zap,
+  PenTool,
+  Award,
+  Sparkles,
+  Mail,
+  Phone,
+  MapPin,
+  ArrowRight,
+  ArrowUpRight,
+  Plus,
+  LogIn,
+  LayoutDashboard,
+  Wallet,
+  CalendarDays,
+  User,
+  UserCog,
+  Search,
+  Compass,
+  CheckCircle,
+  Radio,
+  Key,
+  TrendingUp,
+  Library,
+  BookMarked,
+  Handshake,
+} from 'lucide-react';
 
-// ===== Social brand icons (real PNGs, not emojis) =====/
+// Brand icons for footer (kept as PNGs — these are social logos, not UI icons)
 import facebookIcon from '../assets/social/facebook-round-color-icon.png';
 import xIcon from '../assets/social/x-social-media-black-icon.png';
 import linkedinIcon from '../assets/social/linkedin-app-icon.png';
@@ -15,7 +50,6 @@ import tiktokIcon from '../assets/social/tiktok-rounded-square-white-icon.png';
 
 // ============================================
 // MATHEMATICAL ORBIT COMPONENT
-// Retained for the tutor homepage.
 // ============================================
 const MathematicalOrbit = () => {
   const [isHovered, setIsHovered] = useState(false);
@@ -110,7 +144,8 @@ const EnhancedFooter = ({ siteConfig }) => {
             <div className="top-bar-left">
               <span className="live-dot"></span>
               <span className="top-bar-text">
-                🎓 <strong>12 Expert Tutors</strong> online now — Ready to help you learn!
+                <GraduationCap size={16} className="inline-icon" />{' '}
+                <strong>12 Expert Tutors</strong> online now — Ready to help you learn!
               </span>
             </div>
             <div className="top-bar-right">
@@ -119,15 +154,23 @@ const EnhancedFooter = ({ siteConfig }) => {
                 value={selectedRegion}
                 onChange={(e) => setSelectedRegion(e.target.value)}
               >
-                <option value="Global">🌍 Global</option>
-                <option value="ZA">🇿🇦 South Africa</option>
-                <option value="US">🇺🇸 United States</option>
-                <option value="GB">🇬🇧 United Kingdom</option>
-                <option value="AU">🇦🇺 Australia</option>
-                <option value="SG">🇸🇬 Singapore</option>
+                <option value="Global">Global</option>
+                <option value="ZA">South Africa</option>
+                <option value="US">United States</option>
+                <option value="GB">United Kingdom</option>
+                <option value="AU">Australia</option>
+                <option value="SG">Singapore</option>
               </select>
               <span className="region-tag">
-                {selectedRegion === 'Global' ? '🌍 9 Regions' : '📡 Live'}
+                {selectedRegion === 'Global' ? (
+                  <>
+                    <Globe size={14} className="inline-icon" /> 9 Regions
+                  </>
+                ) : (
+                  <>
+                    <Radio size={14} className="inline-icon" /> Live
+                  </>
+                )}
               </span>
             </div>
           </div>
@@ -154,22 +197,26 @@ const EnhancedFooter = ({ siteConfig }) => {
                 <div className="brand-contact">
                   {siteConfig.contact_email && (
                     <a href={`mailto:${siteConfig.contact_email}`} className="contact-link">
-                      📧 {siteConfig.contact_email}
+                      <Mail size={14} className="inline-icon" /> {siteConfig.contact_email}
                     </a>
                   )}
                   {siteConfig.contact_phone && (
                     <a href={`tel:${siteConfig.contact_phone}`} className="contact-link">
-                      📞 {siteConfig.contact_phone}
+                      <Phone size={14} className="inline-icon" /> {siteConfig.contact_phone}
                     </a>
                   )}
                 </div>
                 {siteConfig.contact_address && (
-                  <p className="brand-address">📍 {siteConfig.contact_address}</p>
+                  <p className="brand-address">
+                    <MapPin size={14} className="inline-icon" /> {siteConfig.contact_address}
+                  </p>
                 )}
               </div>
 
               <div className="footer-newsletter">
-                <h4>📚 Get Weekly Learning Tips</h4>
+                <h4>
+                  <BookOpen size={16} className="inline-icon" /> Get Weekly Learning Tips
+                </h4>
                 <p>Join 2,500+ students getting exam hacks and tutor updates</p>
                 <form className="newsletter-form" onSubmit={handleSubscribe}>
                   <div className="form-group">
@@ -180,35 +227,41 @@ const EnhancedFooter = ({ siteConfig }) => {
                       onChange={(e) => setEmail(e.target.value)}
                       required
                     />
-                    <button type="submit">
-                      {subscribed ? '✅' : '📩'}
+                    <button type="submit" aria-label="Subscribe">
+                      {subscribed ? <CheckCircle size={18} /> : <Mail size={18} />}
                     </button>
                   </div>
-                  <p className="form-note">No spam. Unsubscribe anytime. 🔒</p>
+                  <p className="form-note">
+                    <Lock size={12} className="inline-icon" /> No spam. Unsubscribe anytime.
+                  </p>
                 </form>
               </div>
             </div>
 
             <div className="footer-col footer-specs">
-              <h4>🎯 Tutor Specialties</h4>
+              <h4>
+                <Target size={16} className="inline-icon" /> Tutor Specialties
+              </h4>
               <div className="specs-grid">
-                <span className="spec-tag">🎓 Grade 8-9</span>
-                <span className="spec-tag">📚 Grade 10-11</span>
-                <span className="spec-tag">🏆 Matric/AP</span>
-                <span className="spec-tag">🏛️ University</span>
-                <span className="spec-tag">🌍 Global Curricula</span>
-                <span className="spec-tag">🧑‍🏫 Expert Tutors</span>
-                <span className="spec-tag">📐 Geometry</span>
-                <span className="spec-tag">⚡ Calculus</span>
-                <span className="spec-tag">📊 Statistics</span>
-                <span className="spec-tag">🧮 Algebra</span>
-                <span className="spec-tag">🧪 Trigonometry</span>
-                <span className="spec-tag">📈 Probability</span>
+                <span className="spec-tag"><GraduationCap size={13} /> Grade 8-9</span>
+                <span className="spec-tag"><BookOpen size={13} /> Grade 10-11</span>
+                <span className="spec-tag"><Award size={13} /> Matric/AP</span>
+                <span className="spec-tag"><Library size={13} /> University</span>
+                <span className="spec-tag"><Globe size={13} /> Global Curricula</span>
+                <span className="spec-tag"><Users size={13} /> Expert Tutors</span>
+                <span className="spec-tag"><PenTool size={13} /> Geometry</span>
+                <span className="spec-tag"><Zap size={13} /> Calculus</span>
+                <span className="spec-tag"><BarChart3 size={13} /> Statistics</span>
+                <span className="spec-tag"><BookMarked size={13} /> Algebra</span>
+                <span className="spec-tag"><Sparkles size={13} /> Trigonometry</span>
+                <span className="spec-tag"><TrendingUp size={13} /> Probability</span>
               </div>
             </div>
 
             <div className="footer-col footer-sessions">
-              <h4>📖 What We Teach</h4>
+              <h4>
+                <BookOpen size={16} className="inline-icon" /> What We Teach
+              </h4>
               <div className="sessions-grid">
                 <div className="session-group">
                   <span className="session-label">Core Math:</span>
@@ -238,7 +291,9 @@ const EnhancedFooter = ({ siteConfig }) => {
             </div>
 
             <div className="footer-col footer-related">
-              <h4>🔗 Related Subjects</h4>
+              <h4>
+                <Compass size={16} className="inline-icon" /> Related Subjects
+              </h4>
               <div className="related-grid">
                 {relatedSubjects.map((subject, idx) => (
                   <a key={idx} href={subject.url} className="related-tag">
@@ -249,7 +304,7 @@ const EnhancedFooter = ({ siteConfig }) => {
             </div>
           </div>
 
-          {/* ===== SOCIAL CONNECT — real brand icons (single row) ===== */}
+          {/* ===== SOCIAL CONNECT ===== */}
           <div className="footer-social-section">
             <div className="social-grid">
               <a href={siteConfig.social_facebook} target="_blank" rel="noopener noreferrer" className="social-link" title="Facebook">
@@ -282,7 +337,7 @@ const EnhancedFooter = ({ siteConfig }) => {
         <div className="container">
           <div className="cta-banner-content">
             <div className="cta-banner-text">
-              <span className="cta-banner-icon">🎯</span>
+              <span className="cta-banner-icon"><Target size={28} /></span>
               <div>
                 <h4>Ready to Excel?</h4>
                 <p>Get matched with the perfect tutor for your learning style.</p>
@@ -290,7 +345,7 @@ const EnhancedFooter = ({ siteConfig }) => {
             </div>
             <div className="cta-banner-buttons">
               <a href="/register" className="cta-btn-primary">
-                Start Free Trial <span>→</span>
+                Start Free Trial <ArrowRight size={16} className="inline-icon" />
               </a>
               <a href="/tutors" className="cta-btn-secondary">
                 Browse Tutors
@@ -316,10 +371,16 @@ const EnhancedFooter = ({ siteConfig }) => {
             <div className="bottom-bar-center">
               <div className="compliance-badges">
                 {siteConfig.compliance_text && (
-                  <span className="compliance-badge">🛡️ {siteConfig.compliance_text}</span>
+                  <span className="compliance-badge">
+                    <Shield size={12} className="inline-icon" /> {siteConfig.compliance_text}
+                  </span>
                 )}
-                <span className="compliance-badge">🔒 SSL Encrypted</span>
-                <span className="compliance-badge">✅ Verified Tutors</span>
+                <span className="compliance-badge">
+                  <Lock size={12} className="inline-icon" /> SSL Encrypted
+                </span>
+                <span className="compliance-badge">
+                  <CheckCircle size={12} className="inline-icon" /> Verified Tutors
+                </span>
               </div>
             </div>
 
@@ -331,7 +392,7 @@ const EnhancedFooter = ({ siteConfig }) => {
                 <span className="divider">|</span>
                 <a href="/cookies">Cookies</a>
                 <span className="divider">|</span>
-                <a href="/accessibility">♿ Accessibility</a>
+                <a href="/accessibility">Accessibility</a>
                 <span className="divider">|</span>
                 <a href="/support">Help</a>
               </div>
@@ -349,11 +410,11 @@ const EnhancedFooter = ({ siteConfig }) => {
           </div>
 
           <div className="footer-trust-badges">
-            <span className="trust-badge">📚 Quality Education</span>
-            <span className="trust-badge">🎓 Expert Tutors</span>
-            <span className="trust-badge">🔒 Secure Platform</span>
-            <span className="trust-badge">🌍 Global Reach</span>
-            <span className="trust-badge">⭐ 4.9/5 Rating</span>
+            <span className="trust-badge"><BookOpen size={14} /> Quality Education</span>
+            <span className="trust-badge"><GraduationCap size={14} /> Expert Tutors</span>
+            <span className="trust-badge"><Lock size={14} /> Secure Platform</span>
+            <span className="trust-badge"><Globe size={14} /> Global Reach</span>
+            <span className="trust-badge"><Sparkles size={14} /> 4.9/5 Rating</span>
           </div>
         </div>
       </div>
@@ -374,7 +435,6 @@ function Home() {
   const [isTutor, setIsTutor] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
 
-  // Homepage hero image loaded from the separate home-hero bucket.
   const [homeHeroImage, setHomeHeroImage] = useState('');
 
   const [tutorStats, setTutorStats] = useState({
@@ -420,10 +480,6 @@ function Home() {
     );
   };
 
-  // ============================================
-  // FETCH ACTIVE HOMEPAGE HERO IMAGE
-  // Uses the backend endpoint for the home-hero bucket.
-  // ============================================
   useEffect(() => {
     const fetchHomeHeroImage = async () => {
       try {
@@ -458,7 +514,6 @@ function Home() {
     fetchHomeHeroImage();
   }, []);
 
-  // Site config (contact details, social links, taglines)
   useEffect(() => {
     const fetchSiteData = async () => {
       try {
@@ -648,7 +703,6 @@ function Home() {
 
   // ============================================
   // TUTOR HOME VIEW
-  // Existing tutor design remains unchanged.
   // ============================================
   if (isAuthenticated && isTutor) {
     return (
@@ -657,7 +711,9 @@ function Home() {
           <div className="hero-content">
             <h1 className="hero-title">
               Welcome back, <br />
-              <span className="highlight">{getUserName()}! 👨‍🏫</span>
+              <span className="highlight">
+                {getUserName()}! <GraduationCap size={36} className="inline-icon" />
+              </span>
             </h1>
 
             <p className="hero-subtitle">
@@ -671,12 +727,7 @@ function Home() {
               >
                 <span className="action-cta-left">
                   <span className="icon">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <rect x="3" y="3" width="7" height="9" rx="2"/>
-                      <rect x="14" y="3" width="7" height="5" rx="2"/>
-                      <rect x="14" y="12" width="7" height="9" rx="2"/>
-                      <rect x="3" y="16" width="7" height="5" rx="2"/>
-                    </svg>
+                    <LayoutDashboard size={22} />
                   </span>
                   <span>
                     <div className="label">Go to Dashboard</div>
@@ -684,9 +735,7 @@ function Home() {
                   </span>
                 </span>
                 <span className="arrow">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M5 12h14M13 6l6 6-6 6"/>
-                  </svg>
+                  <ArrowRight size={18} />
                 </span>
               </button>
 
@@ -695,18 +744,13 @@ function Home() {
                 onClick={() => navigate('/tutor/earnings')}
               >
                 <span className="tile">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M3 17l6-6 4 4 8-8"/>
-                    <path d="M15 7h6v6"/>
-                  </svg>
+                  <TrendingUp size={22} />
                 </span>
                 <span className="text">
                   <div className="label">View Earnings</div>
                   <div className="sub">Payouts, history and monthly totals</div>
                 </span>
-                <svg className="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M9 6l6 6-6 6"/>
-                </svg>
+                <ArrowRight className="chev" size={20} />
               </button>
 
               <button
@@ -714,19 +758,13 @@ function Home() {
                 onClick={() => navigate('/my-sessions')}
               >
                 <span className="tile">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="3" y="4" width="18" height="17" rx="3"/>
-                    <path d="M8 2v4M16 2v4M3 10h18"/>
-                    <circle cx="12" cy="15" r="1.4" fill="currentColor"/>
-                  </svg>
+                  <CalendarDays size={22} />
                 </span>
                 <span className="text">
                   <div className="label">My Sessions</div>
                   <div className="sub">Upcoming lessons and past bookings</div>
                 </span>
-                <svg className="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M9 6l6 6-6 6"/>
-                </svg>
+                <ArrowRight className="chev" size={20} />
               </button>
 
               <button
@@ -734,22 +772,17 @@ function Home() {
                 onClick={() => navigate('/profile')}
               >
                 <span className="tile">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="9" cy="8" r="3.5"/>
-                    <path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/>
-                    <path d="M16 4.6a3.5 3.5 0 010 6.8M18 14.3c2.2.6 3.5 2.4 3.5 5.2"/>
-                  </svg>
+                  <UserCog size={22} />
                 </span>
                 <span className="text">
                   <div className="label">Update Profile</div>
                   <div className="sub">Keep your tutor profile current</div>
                 </span>
-                <svg className="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M9 6l6 6-6 6"/>
-                </svg>
+                <ArrowRight className="chev" size={20} />
               </button>
             </div>
 
+            {/* ===== TUTOR HERO STATS — fixed, not truncated ===== */}
             <div className="hero-stats">
               <div className="stat-item">
                 <span className="stat-number">{tutorStats.totalSessions}</span>
@@ -767,7 +800,10 @@ function Home() {
               </div>
               <div className="stat-divider"></div>
               <div className="stat-item">
-                <span className="stat-number">{tutorStats.avgRating}⭐</span>
+                <span className="stat-number">
+                  {tutorStats.avgRating}
+                  <Sparkles size={16} className="inline-icon stat-star" />
+                </span>
                 <span className="stat-label-white">Rating</span>
               </div>
             </div>
@@ -781,7 +817,9 @@ function Home() {
         <section className="quick-actions-section">
           <div className="container">
             <div className="section-header">
-              <span className="section-tag">🚀 Quick Actions</span>
+              <span className="section-tag">
+                <Zap size={14} className="inline-icon" /> Quick Actions
+              </span>
               <h2>Manage your tutoring</h2>
               <p>Everything you need to manage your tutoring business</p>
             </div>
@@ -789,67 +827,46 @@ function Home() {
             <div className="action-actions">
               <button className="action-card earnings" onClick={() => navigate('/tutor/students')}>
                 <span className="tile">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/>
-                    <circle cx="9" cy="7" r="4"/>
-                    <path d="M23 21v-2a4 4 0 00-3-3.87"/>
-                  </svg>
+                  <Users size={22} />
                 </span>
                 <span className="text">
                   <div className="label">View Students</div>
                   <div className="sub">See all students you're teaching</div>
                 </span>
-                <svg className="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M9 6l6 6-6 6"/>
-                </svg>
+                <ArrowRight className="chev" size={20} />
               </button>
 
               <button className="action-card sessions" onClick={() => navigate('/tutor/earnings')}>
                 <span className="tile">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M3 17l6-6 4 4 8-8"/>
-                    <path d="M15 7h6v6"/>
-                  </svg>
+                  <TrendingUp size={22} />
                 </span>
                 <span className="text">
                   <div className="label">Check Earnings</div>
                   <div className="sub">Track your tutoring income</div>
                 </span>
-                <svg className="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M9 6l6 6-6 6"/>
-                </svg>
+                <ArrowRight className="chev" size={20} />
               </button>
 
               <button className="action-card team" onClick={() => navigate('/my-sessions')}>
                 <span className="tile">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="3" y="4" width="18" height="17" rx="3"/>
-                    <path d="M8 2v4M16 2v4M3 10h18"/>
-                  </svg>
+                  <CalendarDays size={22} />
                 </span>
                 <span className="text">
                   <div className="label">Manage Sessions</div>
                   <div className="sub">View and manage your sessions</div>
                 </span>
-                <svg className="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M9 6l6 6-6 6"/>
-                </svg>
+                <ArrowRight className="chev" size={20} />
               </button>
 
               <button className="action-card earnings" onClick={() => navigate('/profile')}>
                 <span className="tile">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="12" cy="8" r="4"/>
-                    <path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>
-                  </svg>
+                  <User size={22} />
                 </span>
                 <span className="text">
                   <div className="label">Update Profile</div>
                   <div className="sub">Keep your tutor profile current</div>
                 </span>
-                <svg className="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M9 6l6 6-6 6"/>
-                </svg>
+                <ArrowRight className="chev" size={20} />
               </button>
             </div>
           </div>
@@ -865,38 +882,38 @@ function Home() {
 
             <div className="features-grid">
               <div className="feature-card feature-card-1">
-                <div className="feature-icon">🎯</div>
+                <div className="feature-icon"><Target size={32} /></div>
                 <h3>24/7 Global Access</h3>
                 <p>Learn anytime, anywhere. Our 9-region infrastructure ensures low-latency connections for students worldwide.</p>
                 <div className="feature-meta">
-                  <span>⚡ &lt;30ms latency</span>
+                  <span><Zap size={12} /> &lt;30ms latency</span>
                 </div>
               </div>
 
               <div className="feature-card feature-card-2">
-                <div className="feature-icon">📐</div>
+                <div className="feature-icon"><PenTool size={32} /></div>
                 <h3>Interactive Whiteboard</h3>
                 <p>Real-time collaborative solving with ultra-low-bandwidth vector rendering — only 15MB per hour.</p>
                 <div className="feature-meta">
-                  <span>🖊️ WebGL powered</span>
+                  <span><PenTool size={12} /> WebGL powered</span>
                 </div>
               </div>
 
               <div className="feature-card feature-card-3">
-                <div className="feature-icon">🌍</div>
+                <div className="feature-icon"><Globe size={32} /></div>
                 <h3>Global Curriculum Alignment</h3>
                 <p>South Africa CAPS/IEB, US Algebra/AP Calculus, UK A-Levels, Australia, Singapore, and more.</p>
                 <div className="feature-meta">
-                  <span>📚 7+ curricula</span>
+                  <span><BookOpen size={12} /> 7+ curricula</span>
                 </div>
               </div>
 
               <div className="feature-card feature-card-4">
-                <div className="feature-icon">🔒</div>
+                <div className="feature-icon"><Shield size={32} /></div>
                 <h3>Enterprise-Grade Security</h3>
                 <p>AES-256 encryption, zero-knowledge PII masking, and compliance with POPIA &amp; GDPR standards.</p>
                 <div className="feature-meta">
-                  <span>🛡️ GDPR &amp; POPIA</span>
+                  <span><Shield size={12} /> GDPR &amp; POPIA</span>
                 </div>
               </div>
             </div>
@@ -996,12 +1013,7 @@ function Home() {
               >
                 <span className="action-cta-left">
                   <span className="icon">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <rect x="3" y="3" width="7" height="9" rx="2"/>
-                      <rect x="14" y="3" width="7" height="5" rx="2"/>
-                      <rect x="14" y="12" width="7" height="9" rx="2"/>
-                      <rect x="3" y="16" width="7" height="5" rx="2"/>
-                    </svg>
+                    <LayoutDashboard size={22} />
                   </span>
                   <span>
                     <div className="label">Go to Dashboard</div>
@@ -1009,9 +1021,7 @@ function Home() {
                   </span>
                 </span>
                 <span className="arrow">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M5 12h14M13 6l6 6-6 6"/>
-                  </svg>
+                  <ArrowRight size={18} />
                 </span>
               </button>
             </div>
@@ -1034,7 +1044,9 @@ function Home() {
             <>
               <h1 className="hero-title">
                 Welcome back, <br />
-                <span className="highlight">{getUserName()}! 👋</span>
+                <span className="highlight">
+                  {getUserName()}! <Handshake size={32} className="inline-icon" />
+                </span>
               </h1>
 
               <p className="hero-subtitle">
@@ -1059,54 +1071,37 @@ function Home() {
           <div className="action-actions" style={{ maxWidth: 420, marginTop: 34 }}>
             {isAuthenticated ? (
               <>
-                {/* Continue Learning — same card style as the others, no blue gradient, no arrow circle */}
                 <button className="action-card learn" onClick={() => navigate('/subjects')}>
                   <span className="tile">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M4 19.5A2.5 2.5 0 016.5 17H20"/>
-                      <path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/>
-                    </svg>
+                    <BookOpen size={22} />
                   </span>
                   <span className="text">
                     <div className="label">Continue Learning</div>
                     <div className="sub">Browse your subjects and resources</div>
                   </span>
-                  <svg className="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M9 6l6 6-6 6"/>
-                  </svg>
+                  <ArrowRight className="chev" size={20} />
                 </button>
 
                 <button className="action-card earnings" onClick={() => navigate('/profile')}>
                   <span className="tile">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="12" cy="8" r="4"/>
-                      <path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>
-                    </svg>
+                    <User size={22} />
                   </span>
                   <span className="text">
                     <div className="label">My Profile</div>
                     <div className="sub">Manage your account and preferences</div>
                   </span>
-                  <svg className="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M9 6l6 6-6 6"/>
-                  </svg>
+                  <ArrowRight className="chev" size={20} />
                 </button>
 
                 <button className="action-card sessions" onClick={() => navigate('/tutors')}>
                   <span className="tile">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/>
-                      <circle cx="9" cy="7" r="4"/>
-                      <path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/>
-                    </svg>
+                    <Users size={22} />
                   </span>
                   <span className="text">
                     <div className="label">Find a Tutor</div>
                     <div className="sub">Connect with expert educators</div>
                   </span>
-                  <svg className="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M9 6l6 6-6 6"/>
-                  </svg>
+                  <ArrowRight className="chev" size={20} />
                 </button>
               </>
             ) : (
@@ -1117,9 +1112,7 @@ function Home() {
                 >
                   <span className="action-cta-left">
                     <span className="icon">
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M12 5v14M5 12h14"/>
-                      </svg>
+                      <Plus size={22} />
                     </span>
                     <span>
                       <div className="label">Start a free trial</div>
@@ -1127,9 +1120,7 @@ function Home() {
                     </span>
                   </span>
                   <span className="arrow">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M5 12h14M13 6l6 6-6 6"/>
-                    </svg>
+                    <ArrowRight size={18} />
                   </span>
                 </button>
 
@@ -1138,18 +1129,13 @@ function Home() {
                   onClick={() => navigate('/tutors')}
                 >
                   <span className="tile">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="9" cy="8" r="3.5"/>
-                      <path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/>
-                    </svg>
+                    <Users size={22} />
                   </span>
                   <span className="text">
                     <div className="label">Meet our tutors</div>
                     <div className="sub">See the educators behind EduSpantech</div>
                   </span>
-                  <svg className="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M9 6l6 6-6 6"/>
-                  </svg>
+                  <ArrowRight className="chev" size={20} />
                 </button>
 
                 <button
@@ -1157,18 +1143,13 @@ function Home() {
                   onClick={() => navigate('/login')}
                 >
                   <span className="tile">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4"/>
-                      <path d="M10 17l5-5-5-5M15 12H3"/>
-                    </svg>
+                    <LogIn size={22} />
                   </span>
                   <span className="text">
                     <div className="label">Sign in</div>
                     <div className="sub">Already have an account?</div>
                   </span>
-                  <svg className="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M9 6l6 6-6 6"/>
-                  </svg>
+                  <ArrowRight className="chev" size={20} />
                 </button>
 
                 <p className="hero-cta-note" style={{ marginTop: 4 }}>
@@ -1185,6 +1166,7 @@ function Home() {
             )}
           </div>
 
+          {/* ===== STUDENT HERO STATS — fixed, not truncated ===== */}
           <div className="hero-stats">
             {isAuthenticated ? (
               <>
@@ -1222,7 +1204,6 @@ function Home() {
           </div>
         </div>
 
-        {/* Student homepage hero — full-bleed background image, no card */}
         <div
           className={`hero-visual home-hero-visual ${homeHeroImage ? 'has-image' : ''}`}
           style={homeHeroImage ? { backgroundImage: `url(${homeHeroImage})` } : {}}
@@ -1239,50 +1220,35 @@ function Home() {
             <div className="action-actions">
               <button className="action-card earnings" onClick={() => navigate('/subjects')}>
                 <span className="tile">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M4 19.5A2.5 2.5 0 016.5 17H20"/>
-                    <path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/>
-                  </svg>
+                  <BookOpen size={22} />
                 </span>
                 <span className="text">
                   <div className="label">Browse Subjects</div>
                   <div className="sub">Explore available topics</div>
                 </span>
-                <svg className="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M9 6l6 6-6 6"/>
-                </svg>
+                <ArrowRight className="chev" size={20} />
               </button>
 
               <button className="action-card team" onClick={() => navigate('/profile')}>
                 <span className="tile">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="12" cy="8" r="4"/>
-                    <path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>
-                  </svg>
+                  <User size={22} />
                 </span>
                 <span className="text">
                   <div className="label">Account Settings</div>
                   <div className="sub">Manage your profile and preferences</div>
                 </span>
-                <svg className="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M9 6l6 6-6 6"/>
-                </svg>
+                <ArrowRight className="chev" size={20} />
               </button>
 
               <button className="action-card earnings" onClick={() => navigate('/resources')}>
                 <span className="tile">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/>
-                    <path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/>
-                  </svg>
+                  <Library size={22} />
                 </span>
                 <span className="text">
                   <div className="label">Learning Resources</div>
                   <div className="sub">Access on-demand content vaults</div>
                 </span>
-                <svg className="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M9 6l6 6-6 6"/>
-                </svg>
+                <ArrowRight className="chev" size={20} />
               </button>
             </div>
           </div>
@@ -1313,38 +1279,38 @@ function Home() {
 
           <div className="features-grid">
             <div className="feature-card feature-card-1">
-              <div className="feature-icon">🎯</div>
+              <div className="feature-icon"><Target size={32} /></div>
               <h3>24/7 Global Access</h3>
               <p>Learn anytime, anywhere. Our 9-region infrastructure ensures low-latency connections for students worldwide.</p>
               <div className="feature-meta">
-                <span>⚡ &lt;30ms latency</span>
+                <span><Zap size={12} /> &lt;30ms latency</span>
               </div>
             </div>
 
             <div className="feature-card feature-card-2">
-              <div className="feature-icon">📐</div>
+              <div className="feature-icon"><PenTool size={32} /></div>
               <h3>Interactive Whiteboard</h3>
               <p>Real-time collaborative solving with ultra-low-bandwidth vector rendering — only 15MB per hour.</p>
               <div className="feature-meta">
-                <span>🖊️ WebGL powered</span>
+                <span><PenTool size={12} /> WebGL powered</span>
               </div>
             </div>
 
             <div className="feature-card feature-card-3">
-              <div className="feature-icon">🌍</div>
+              <div className="feature-icon"><Globe size={32} /></div>
               <h3>Global Curriculum Alignment</h3>
               <p>South Africa CAPS/IEB, US Algebra/AP Calculus, UK A-Levels, Australia, Singapore, and more.</p>
               <div className="feature-meta">
-                <span>📚 7+ curricula</span>
+                <span><BookOpen size={12} /> 7+ curricula</span>
               </div>
             </div>
 
             <div className="feature-card feature-card-4">
-              <div className="feature-icon">🔒</div>
+              <div className="feature-icon"><Shield size={32} /></div>
               <h3>Enterprise-Grade Security</h3>
               <p>AES-256 encryption, zero-knowledge PII masking, and compliance with POPIA &amp; GDPR standards.</p>
               <div className="feature-meta">
-                <span>🛡️ GDPR &amp; POPIA</span>
+                <span><Shield size={12} /> GDPR &amp; POPIA</span>
               </div>
             </div>
           </div>
@@ -1482,18 +1448,13 @@ function Home() {
 
                 <button className="action-card learn" onClick={() => navigate('/subjects')}>
                   <span className="tile">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M4 19.5A2.5 2.5 0 016.5 17H20"/>
-                      <path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/>
-                    </svg>
+                    <BookOpen size={22} />
                   </span>
                   <span className="text">
                     <div className="label">Browse Subjects</div>
                     <div className="sub">Continue where you left off</div>
                   </span>
-                  <svg className="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M9 6l6 6-6 6"/>
-                  </svg>
+                  <ArrowRight className="chev" size={20} />
                 </button>
               </>
             ) : (
@@ -1507,9 +1468,7 @@ function Home() {
                 >
                   <span className="action-cta-left">
                     <span className="icon">
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M12 5v14M5 12h14"/>
-                      </svg>
+                      <Plus size={22} />
                     </span>
                     <span>
                       <div className="label">Start Your Free Trial</div>
@@ -1517,9 +1476,7 @@ function Home() {
                     </span>
                   </span>
                   <span className="arrow">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M5 12h14M13 6l6 6-6 6"/>
-                    </svg>
+                    <ArrowRight size={18} />
                   </span>
                 </button>
 

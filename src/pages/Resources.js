@@ -1,6 +1,24 @@
-
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import {
+  FileText,
+  ClipboardCheck,
+  BookOpen,
+  BookMarked,
+  Search,
+  X,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Eye,
+  ExternalLink,
+  FolderOpen,
+  Lock,
+  Sparkles,
+} from 'lucide-react';
 import resourceService from '../services/resourceService';
 import authService from '../services/authService';
 import './Resources.css';
@@ -12,28 +30,28 @@ const CATEGORIES = [
     slug: 'past-papers',
     title: 'Past Papers',
     description: 'Previous examination papers to help you prepare.',
-    icon: '📄',
+    Icon: FileText,
     types: ['past paper', 'past_paper', 'past-paper', 'examination paper', 'exam paper']
   },
   {
     slug: 'memorandums',
     title: 'Memorandums',
     description: 'Answers, marking guidelines and worked solutions.',
-    icon: '📝',
+    Icon: ClipboardCheck,
     types: ['memorandum', 'memo', 'marking guideline', 'marking guide']
   },
   {
     slug: 'study-guides',
     title: 'Study Guides',
     description: 'Structured learning materials and subject guides.',
-    icon: '📚',
+    Icon: BookOpen,
     types: ['study guide', 'study_guide', 'study-guide', 'guide']
   },
   {
     slug: 'revision-notes',
     title: 'Revision Notes',
     description: 'Important concepts, summaries and revision material.',
-    icon: '📖',
+    Icon: BookMarked,
     types: ['revision notes', 'revision_note', 'revision-notes', 'notes', 'formula sheet']
   }
 ];
@@ -351,6 +369,13 @@ const Resources = () => {
   const getCategoryCount = slug =>
     normalizedResources.filter(item => item._category === slug).length;
 
+  const clearFilters = () => {
+    setSearch('');
+    setSubjectFilter('');
+    setGradeFilter('');
+    setYearFilter('');
+  };
+
   const handleOpenResource = async resource => {
     setSelectedResource(resource);
 
@@ -407,7 +432,9 @@ const Resources = () => {
     return (
       <div className="resources-access">
         <div className="resources-access-card">
-          <div className="access-icon">🔒</div>
+          <div className="access-icon">
+            <Lock size={28} />
+          </div>
           <h2>Sign in to access your library</h2>
           <p>Log in to explore your learning materials and examination resources.</p>
 
@@ -418,7 +445,7 @@ const Resources = () => {
             }
           >
             Sign in
-            <span>→</span>
+            <ArrowRight size={16} />
           </button>
 
           <p className="access-register">
@@ -487,7 +514,8 @@ const Resources = () => {
             className="resources-back-btn"
             onClick={() => navigate('/resources')}
           >
-            ← All resources
+            <ArrowLeft size={16} />
+            All resources
           </button>
         )}
       </div>
@@ -503,32 +531,41 @@ const Resources = () => {
           </div>
 
           <div className="resource-category-grid">
-            {CATEGORIES.map(category => (
-              <button
-                key={category.slug}
-                className="resource-category-card"
-                onClick={() => navigate(`/resources/${category.slug}`)}
-              >
-                <div className="category-card-top">
-                  <div className="category-card-icon">
-                    {category.icon}
+            {CATEGORIES.map(category => {
+              const CategoryIcon = category.Icon;
+              return (
+                <button
+                  key={category.slug}
+                  className="resource-category-card"
+                  onClick={() => navigate(`/resources/${category.slug}`)}
+                >
+                  <div className="category-card-top">
+                    <div className="category-card-icon">
+                      <CategoryIcon size={24} />
+                    </div>
+                    <span className="category-arrow">
+                      <ArrowUpRight size={20} />
+                    </span>
                   </div>
-                  <span className="category-arrow">↗</span>
-                </div>
 
-                <h3>{category.title}</h3>
-                <p>{category.description}</p>
+                  <h3>{category.title}</h3>
+                  <p>{category.description}</p>
 
-                <div className="category-card-bottom">
-                  <span>{getCategoryCount(category.slug)} resources</span>
-                  <span className="category-explore">Explore →</span>
-                </div>
-              </button>
-            ))}
+                  <div className="category-card-bottom">
+                    <span>{getCategoryCount(category.slug)} resources</span>
+                    <span className="category-explore">
+                      Explore <ArrowRight size={14} />
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
           </div>
 
           <div className="library-information">
-            <div className="library-information-icon">✦</div>
+            <div className="library-information-icon">
+              <Sparkles size={18} />
+            </div>
             <div>
               <h3>Your academic library</h3>
               <p>
@@ -546,7 +583,7 @@ const Resources = () => {
 
           <div className="resource-search-row">
             <div className="resource-search">
-              <span>⌕</span>
+              <Search size={18} />
               <input
                 type="search"
                 placeholder={`Search ${currentCategory.title.toLowerCase()}...`}
@@ -556,7 +593,7 @@ const Resources = () => {
 
               {search && (
                 <button onClick={() => setSearch('')} aria-label="Clear search">
-                  ×
+                  <X size={16} />
                 </button>
               )}
             </div>
@@ -604,15 +641,7 @@ const Resources = () => {
               </select>
             </label>
 
-            <button
-              className="clear-filters-btn"
-              onClick={() => {
-                setSearch('');
-                setSubjectFilter('');
-                setGradeFilter('');
-                setYearFilter('');
-              }}
-            >
+            <button className="clear-filters-btn" onClick={clearFilters}>
               Clear filters
             </button>
           </div>
@@ -638,9 +667,12 @@ const Resources = () => {
                   key={resource.id || `${resource._title}-${index}`}
                 >
                   <div className="resource-file-icon">
-                    {resource._url?.toLowerCase().includes('.pdf')
-                      ? 'PDF'
-                      : 'DOC'}
+                    <FileText size={20} />
+                    <span>
+                      {resource._url?.toLowerCase().includes('.pdf')
+                        ? 'PDF'
+                        : 'DOC'}
+                    </span>
                   </div>
 
                   <div className="resource-item-info">
@@ -669,6 +701,7 @@ const Resources = () => {
                       className="resource-view-btn"
                       onClick={() => handleOpenResource(resource)}
                     >
+                      <Eye size={15} />
                       View resource
                     </button>
 
@@ -677,8 +710,9 @@ const Resources = () => {
                         className="resource-download-btn"
                         onClick={() => handleDownload(resource)}
                         title="Open or download resource"
+                        aria-label="Open or download resource"
                       >
-                        ↓
+                        <Download size={17} />
                       </button>
                     )}
                   </div>
@@ -688,7 +722,9 @@ const Resources = () => {
             </div>
           ) : (
             <div className="resource-empty-state">
-              <div className="resource-empty-icon">📂</div>
+              <div className="resource-empty-icon">
+                <FolderOpen size={30} />
+              </div>
               <h3>No resources found</h3>
               <p>
                 {availableResources.length === 0
@@ -697,14 +733,7 @@ const Resources = () => {
               </p>
 
               {(search || subjectFilter || gradeFilter || yearFilter) && (
-                <button
-                  onClick={() => {
-                    setSearch('');
-                    setSubjectFilter('');
-                    setGradeFilter('');
-                    setYearFilter('');
-                  }}
-                >
+                <button onClick={clearFilters}>
                   Clear filters
                 </button>
               )}
@@ -725,7 +754,8 @@ const Resources = () => {
                   disabled={currentPage === 1}
                   onClick={() => setPage(currentPage - 1)}
                 >
-                  ← Previous
+                  <ChevronLeft size={16} />
+                  Previous
                 </button>
 
                 <span className="page-number">
@@ -736,7 +766,8 @@ const Resources = () => {
                   disabled={currentPage === totalPages}
                   onClick={() => setPage(currentPage + 1)}
                 >
-                  Next →
+                  Next
+                  <ChevronRight size={16} />
                 </button>
               </div>
             </div>
@@ -759,7 +790,8 @@ const Resources = () => {
               <div>
                 <h2>{selectedResource._title}</h2>
                 <p>
-                  {selectedResource._subject} · {selectedResource._grade}
+                  {selectedResource._subject}
+                  {selectedResource._grade ? ` · ${selectedResource._grade}` : ''}
                 </p>
               </div>
 
@@ -768,7 +800,7 @@ const Resources = () => {
                 onClick={closeViewer}
                 aria-label="Close resource"
               >
-                ×
+                <X size={22} />
               </button>
             </div>
 
@@ -781,7 +813,9 @@ const Resources = () => {
                 />
               ) : (
                 <div className="resource-modal-unavailable">
-                  <div>📄</div>
+                  <div className="resource-modal-unavailable-icon">
+                    <FileText size={34} />
+                  </div>
                   <h3>Resource preview unavailable</h3>
                   <p>
                     We couldn't find a viewable file link for this resource.
@@ -801,7 +835,8 @@ const Resources = () => {
                     'noopener,noreferrer'
                   )}
                 >
-                  Open in new tab ↗
+                  Open in new tab
+                  <ExternalLink size={15} />
                 </button>
               )}
 

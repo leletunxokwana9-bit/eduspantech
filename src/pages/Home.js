@@ -20,7 +20,7 @@ import instagramIcon from '../assets/social/ig-instagram-icon.png';
 import tiktokIcon from '../assets/social/tiktok-rounded-square-white-icon.png';
 
 /* ============================================
-   MATHEMATICAL ORBIT
+   MATHEMATICAL ORBIT.
    ============================================ */
 const MathematicalOrbit = () => {
   const [isHovered, setIsHovered] = useState(false);

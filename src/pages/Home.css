@@ -265,3 +265,41 @@
 @media (prefers-reduced-motion: reduce) {
   .home-page .core-ring-1, .home-page .core-ring-2, .home-page .orbit-ring-1, .home-page .orbit-ring-2, .home-page .orbit-ring-3, .home-page .map-node, .home-page .live-dot { animation: none; }
 }
+
+/* ============================================
+   LOGIN-STYLE LOOK + FULL-WIDTH HERO
+============================================ */
+.home-page { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif; }
+
+/* Hero spans the whole screen */
+.home-page .hero-section.student-home-hero { position: relative; isolation: isolate; overflow: hidden; width: 100%; max-width: none; margin: 0; min-height: calc(100vh - 80px); grid-template-columns: minmax(0, 560px) 1fr; padding: 56px clamp(24px, 8vw, 160px); border: 0; border-radius: 0; box-shadow: none; background: #0a0f23; }
+.home-page .student-home-hero .hero-content { position: relative; z-index: 2; }
+
+/* Picture is part of the background, not a card */
+.home-page .student-home-hero > .home-hero-visual { position: absolute; top: 0; right: 0; bottom: 0; left: 40%; width: auto; height: auto; max-width: none; min-height: 0; margin: 0; border: 0; border-radius: 0; box-shadow: none; transform: none; z-index: 0; background-size: cover; background-position: center; }
+.home-page .student-home-hero .home-hero-overlay { background: linear-gradient(90deg, #0a0f23 0%, rgba(10,15,35,.55) 25%, rgba(10,15,35,.08) 100%), linear-gradient(0deg, rgba(10,15,35,.48) 0%, transparent 55%); }
+
+/* Text */
+.home-page .student-home-hero .hero-title, .home-page .student-home-hero .hero-title-refined { font-size: 44px; font-weight: 700; line-height: 1.2; letter-spacing: -.5px; color: #fff; }
+.home-page .student-home-hero .hero-title .highlight, .home-page .student-home-hero .hero-title-refined .accent { background: linear-gradient(135deg, #fbbf24, #f59e0b); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; font-style: normal; }
+.home-page .student-home-hero .hero-subtitle, .home-page .student-home-hero .hero-subtitle-refined { font-size: 16px; line-height: 1.7; color: rgba(255,255,255,.88); }
+
+/* Glass buttons (Lucide icons unchanged) */
+.home-page .student-home-hero .action-card { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.1); border-radius: 12px; color: #fff; backdrop-filter: blur(40px); }
+.home-page .student-home-hero .action-card:hover { background: rgba(79,70,229,.2); border-color: #818cf8; }
+
+/* Stats: plain numbers and thin dividers */
+.home-page .student-home-hero .stat-item, .home-page .student-home-hero .stat-refined { background: transparent; border: 0; border-radius: 0; box-shadow: none; padding-top: 0; padding-bottom: 0; padding-left: 0; margin: 0; min-height: 0; text-align: left; }
+.home-page .student-home-hero .stat-number, .home-page .student-home-hero .stat-plan, .home-page .student-home-hero .stat-refined-num { color: #fff; }
+.home-page .student-home-hero .stat-label-white, .home-page .student-home-hero .stat-refined-lbl { color: rgba(255,255,255,.72); }
+.home-page .student-home-hero .stat-divider { background: rgba(255,255,255,.3); align-self: center; }
+
+@media (max-width: 1024px) {
+  .home-page .hero-section.student-home-hero { grid-template-columns: minmax(0, 1fr); min-height: 0; padding: 40px 24px; }
+  .home-page .student-home-hero > .home-hero-visual { left: 0; }
+  .home-page .student-home-hero .home-hero-overlay { background: rgba(10,15,35,.82); }
+}
+@media (max-width: 640px) {
+  .home-page .student-home-hero .hero-title, .home-page .student-home-hero .hero-title-refined { font-size: 30px; }
+  .home-page .student-home-hero .stat-divider { display: none; }
+}

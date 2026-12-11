@@ -1,7 +1,7 @@
 /* EDUSPANTECH HOME — every rule is limited to .home-page / .home-loading */
 
 /* BASE */
-.home-page { min-height: 100vh; background: var(--bg-primary, #0b1020); color: var(--text-primary, #f1f5f9); display: flex; flex-direction: column; overflow-x: hidden; }
+.home-page { --home-nav-h: 84px; min-height: 100vh; background: var(--bg-primary, #0b1020); color: var(--text-primary, #f1f5f9); display: flex; flex-direction: column; overflow-x: hidden; }
 .home-loading { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: var(--bg-primary, #0b1020); color: var(--text-primary, #f1f5f9); }
 .home-loading .loader { font-size: 18px; font-weight: 600; animation: home-pulse 1.4s ease-in-out infinite; }
 @keyframes home-pulse { 0%, 100% { opacity: .5; } 50% { opacity: 1; } }
@@ -268,16 +268,38 @@
 
 /* ============================================
    STUDENT HERO
+   Exactly one screen tall (100svh minus navbar), so the colour
+   change sits at the bottom of the screen on load. Scrolling then
+   goes straight to the Browse Subjects section.
 ============================================ */
-.home-page .hero-section.student-home-hero { position: relative !important; isolation: isolate !important; overflow: hidden !important; display: flex !important; flex-direction: column !important; justify-content: center !important; align-items: flex-start !important; width: 100% !important; max-width: none !important; min-height: 800px !important; margin: 0 !important; padding: 64px 10vw !important; border: 0 !important; border-radius: 0 !important; background: radial-gradient(circle at 100% 0%, rgba(79,70,229,.18), transparent 28%), linear-gradient(135deg, #0f172a, #1b2437) !important; }
-.home-page .student-home-hero .hero-content { position: relative !important; z-index: 2 !important; width: 100% !important; max-width: 620px !important; }
-.home-page .student-home-hero .hero-title, .home-page .student-home-hero .hero-title-refined { font-size: 64px !important; font-weight: 800 !important; line-height: 1.1 !important; letter-spacing: -1.5px !important; margin: 0 0 24px !important; color: #fff !important; }
+.home-page .hero-section.student-home-hero {
+  position: relative !important;
+  isolation: isolate !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  align-items: flex-start !important;
+  width: 100% !important;
+  max-width: none !important;
+  box-sizing: border-box !important;
+  height: calc(100vh - var(--home-nav-h)) !important;   /* fallback */
+  height: calc(100svh - var(--home-nav-h)) !important;  /* exact screen fit */
+  min-height: 540px !important;                         /* very short windows only */
+  margin: 0 !important;
+  padding: 24px 10vw !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: radial-gradient(circle at 100% 0%, rgba(79,70,229,.18), transparent 28%), linear-gradient(135deg, #0f172a, #1b2437) !important;
+}
+.home-page .student-home-hero .hero-content { position: relative !important; z-index: 2 !important; width: 100% !important; max-width: 620px !important; margin: 0 !important; }
+.home-page .student-home-hero .hero-title, .home-page .student-home-hero .hero-title-refined { font-size: clamp(38px, 6vh, 64px) !important; font-weight: 800 !important; line-height: 1.1 !important; letter-spacing: -1.5px !important; margin: 0 0 20px !important; color: #fff !important; }
 .home-page .student-home-hero .hero-title .highlight, .home-page .student-home-hero .hero-title-refined .accent { background: none !important; -webkit-text-fill-color: #818cf8 !important; color: #818cf8 !important; font-style: normal !important; }
 .home-page .student-home-hero .hero-title .highlight svg { width: 52px !important; height: 52px !important; margin-left: 16px !important; color: #fbbf24 !important; }
 .home-page .student-home-hero .hero-subtitle, .home-page .student-home-hero .hero-subtitle-refined { font-size: 15.5px !important; line-height: 1.7 !important; max-width: 420px !important; margin: 0 !important; color: rgba(255,255,255,.65) !important; }
 
 /* Pill buttons in a row, Lucide icons kept */
-.home-page .student-home-hero .action-actions { display: flex !important; flex-direction: row !important; flex-wrap: wrap !important; align-items: center !important; gap: 12px !important; width: 100% !important; max-width: none !important; }
+.home-page .student-home-hero .action-actions { display: flex !important; flex-direction: row !important; flex-wrap: wrap !important; align-items: center !important; gap: 12px !important; width: 100% !important; max-width: none !important; margin-top: 28px !important; }
 .home-page .student-home-hero .action-card, .home-page .student-home-hero .action-cta { display: inline-flex !important; align-items: center !important; justify-content: center !important; gap: 8px !important; width: auto !important; min-height: 44px !important; padding: 0 24px !important; border-radius: 999px !important; border: 1px solid rgba(255,255,255,.2) !important; background: transparent !important; color: #fff !important; box-shadow: none !important; }
 .home-page .student-home-hero .action-card:first-child, .home-page .student-home-hero .action-cta { background: #4f46e5 !important; border-color: #4f46e5 !important; box-shadow: 0 10px 24px rgba(79,70,229,.4) !important; }
 .home-page .student-home-hero .action-card:hover, .home-page .student-home-hero .action-cta:hover { transform: translateY(-2px) !important; border-color: #818cf8 !important; }
@@ -290,19 +312,23 @@
 .home-page .student-home-hero .hero-cta-note { width: 100% !important; }
 
 /* Stats: centred columns */
-.home-page .student-home-hero .hero-stats { display: flex !important; flex-wrap: nowrap !important; align-items: center !important; margin-top: 14px !important; width: 100% !important; max-width: 600px !important; }
+.home-page .student-home-hero .hero-stats { display: flex !important; flex-wrap: nowrap !important; align-items: center !important; margin-top: 20px !important; width: 100% !important; max-width: 600px !important; }
 .home-page .student-home-hero .stat-item { display: flex !important; flex-direction: column !important; align-items: center !important; flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; margin: 0 !important; padding: 0 !important; background: transparent !important; border: 0 !important; box-shadow: none !important; text-align: center !important; }
 .home-page .student-home-hero .stat-number, .home-page .student-home-hero .stat-plan, .home-page .student-home-hero .stat-refined-num { font-size: 30px !important; font-weight: 800 !important; line-height: 1.3 !important; color: #fff !important; text-align: center !important; overflow: visible !important; text-overflow: clip !important; max-width: none !important; }
 .home-page .student-home-hero .stat-plan { font-size: 28px !important; white-space: normal !important; }
 .home-page .student-home-hero .stat-label-white, .home-page .student-home-hero .stat-item--plan .stat-label-white, .home-page .student-home-hero .stat-refined-lbl { font-size: 13px !important; font-weight: 600 !important; max-width: none !important; color: rgba(255,255,255,.88) !important; }
 .home-page .student-home-hero .stat-divider { display: block !important; flex: none !important; width: 1px !important; height: 46px !important; margin: 0 !important; background: rgba(255,255,255,.12) !important; }
 
-/* Picture on the right with soft faded edges */
-.home-page .student-home-hero > .home-hero-visual { position: absolute !important; top: 76px !important; right: 11% !important; bottom: 0 !important; left: auto !important; width: 39% !important; height: auto !important; min-height: 0 !important; margin: 0 !important; border-radius: 0 !important; box-shadow: none !important; z-index: 0 !important; background-size: cover !important; background-position: center !important; -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 85%, transparent), linear-gradient(180deg, transparent, #000 18%) !important; -webkit-mask-composite: source-in !important; mask-image: linear-gradient(90deg, transparent, #000 18%, #000 85%, transparent), linear-gradient(180deg, transparent, #000 18%) !important; mask-composite: intersect !important; }
+/* Picture: fills the hero top to bottom, so it always shows fully inside the screen */
+.home-page .student-home-hero > .home-hero-visual { position: absolute !important; top: 0 !important; right: 11% !important; bottom: 0 !important; left: auto !important; width: 39% !important; height: auto !important; min-height: 0 !important; margin: 0 !important; border-radius: 0 !important; box-shadow: none !important; z-index: 0 !important; background-size: cover !important; background-position: center top !important; -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 85%, transparent), linear-gradient(180deg, transparent, #000 12%) !important; -webkit-mask-composite: source-in !important; mask-image: linear-gradient(90deg, transparent, #000 18%, #000 85%, transparent), linear-gradient(180deg, transparent, #000 12%) !important; mask-composite: intersect !important; }
 .home-page .student-home-hero .home-hero-overlay { display: none !important; }
 
+/* Section right after the hero: starts close to the colour change */
+.home-page .student-home-hero + .quick-actions-section { padding-top: 48px; }
+
+/* Tablet / mobile: stacked layout, hero is no longer forced to screen height */
 @media (max-width: 1024px) {
-  .home-page .hero-section.student-home-hero { min-height: 0 !important; padding: 48px 24px !important; }
+  .home-page .hero-section.student-home-hero { height: auto !important; min-height: 0 !important; padding: 40px 24px !important; }
   .home-page .student-home-hero > .home-hero-visual { position: relative !important; top: 0 !important; right: 0 !important; width: 100% !important; height: 360px !important; margin-top: 32px !important; }
 }
 @media (max-width: 640px) {

@@ -383,7 +383,7 @@ function Home() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [homeHeroImage, setHomeHeroImage] = useState('');
 
-  // ✅ NEW: real student stats (sessions completed + day streak)
+  // Real student stats (sessions completed + day streak)
   const [studentStats, setStudentStats] = useState({
     sessionsCompleted: 0,
     streakDays: 0,
@@ -550,7 +550,7 @@ function Home() {
             if (tutorAccount) {
               await fetchTutorStats();
             } else if (!adminAccount) {
-              // ✅ NEW: only fetch student stats for actual students
+              // only fetch student stats for actual students
               await fetchStudentStats();
             }
           } else {
@@ -1071,41 +1071,6 @@ function Home() {
           <div className="home-hero-overlay" />
         </div>
       </section>
-
-      {isAuthenticated && !isTutor && (
-        <section className="quick-actions-section">
-          <div className="container">
-            <div className="action-actions">
-              <button className="action-card earnings" onClick={() => navigate('/subjects')}>
-                <span className="tile"><BookOpen size={22} /></span>
-                <span className="text">
-                  <div className="label">Browse Subjects</div>
-                  <div className="sub">Explore available topics</div>
-                </span>
-                <ArrowRight className="chev" size={20} />
-              </button>
-
-              <button className="action-card team" onClick={() => navigate('/profile')}>
-                <span className="tile"><User size={22} /></span>
-                <span className="text">
-                  <div className="label">Account Settings</div>
-                  <div className="sub">Manage your profile and preferences</div>
-                </span>
-                <ArrowRight className="chev" size={20} />
-              </button>
-
-              <button className="action-card earnings" onClick={() => navigate('/resources')}>
-                <span className="tile"><Library size={22} /></span>
-                <span className="text">
-                  <div className="label">Learning Resources</div>
-                  <div className="sub">Access on-demand content vaults</div>
-                </span>
-                <ArrowRight className="chev" size={20} />
-              </button>
-            </div>
-          </div>
-        </section>
-      )}
 
       <section className="features-section">
         <div className="container">

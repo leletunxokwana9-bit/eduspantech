@@ -1,6 +1,6 @@
 // src/pages/Tutors.js
 import React, { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import RatingStars from '../components/RatingStars';
 import './Tutors.css';
 
@@ -1021,44 +1021,17 @@ const Tutors = () => {
 
       <div className="tutors-page">
 
-        {/* ===== BECOME A TUTOR BANNER ===== */}
-        <section className="become-tutor-banner">
-          <div className="btb-inner">
-            <div className="btb-left">
-              <span className="btb-icon">👨‍🏫</span>
-              <div>
-                <h2>Are you a mathematics tutor?</h2>
-                <p>Join our network. Teach students across 9 global regions. Earn on your terms.</p>
-              </div>
-            </div>
-            <div className="btb-right">
-              <div className="btb-buttons">
-                <Link to="/become-a-tutor" className="btb-btn-primary">
-                  Become a Tutor
-                </Link>
-                <Link to="/track-application" className="btb-btn-secondary">
-                  📄 Track Application
-                </Link>
-              </div>
-            </div>
-          </div>
-        </section>
-
         {/* ===== HEADER ===== */}
         <div className="tutors-page-header">
           <h1>Our Expert Tutors</h1>
-          <p>{totalTutors} Centralised Tutors • 24/7 Global Coverage</p>
+          <p>
+            {totalTutors || tutorCountTotal} Centralised Tutors • 24/7 Global Coverage • Grouped by shift
+          </p>
           {!isAuthenticated && (
             <div className="tutors-auth-banner">
               <span>🔐 Please <button onClick={() => navigate('/login', { state: { from: '/tutors' } })}>login</button> to book sessions</span>
             </div>
           )}
-        </div>
-
-        {/* ===== CLEAN AVAILABILITY BANNER ===== */}
-        <div className="availability-banner">
-          <h3>🌍 Global Coverage</h3>
-          <p>Tutors are strategically grouped by shift to ensure continuous, 24/7 academic support.</p>
         </div>
 
         {/* ===== SHIFT SECTIONS ===== */}
